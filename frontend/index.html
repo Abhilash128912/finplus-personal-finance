@@ -703,7 +703,7 @@
       <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 mb-4 text-xs">
         <div class="p-3 rounded-xl bg-slate-900 border border-white/10">
           <span class="text-[10px] text-slate-400 uppercase block">24 Karat Gold (99.9% Purity)</span>
-          <div class="text-lg font-bold text-white mono mt-1">₹14,461 <span
+          <div class="text-lg font-bold text-white mono mt-1"><span id="gl-live-24k">₹--</span> <span
               class="text-[11px] font-normal text-slate-400">/ gram</span></div>
           <span class="text-[9px] text-slate-500">Benchmark pure bullion bar</span>
         </div>
@@ -712,13 +712,13 @@
             <span>22 Karat Gold (91.6% Purity)</span>
             <span class="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 mono text-[9px]">ACTIVE BASE</span>
           </div>
-          <div class="text-lg font-extrabold text-amber-300 mono mt-1">₹13,256 <span
+          <div class="text-lg font-extrabold text-amber-300 mono mt-1"><span id="gl-live-22k">₹--</span> <span
               class="text-[11px] font-normal text-amber-200">/ gram</span></div>
-          <span class="text-[9px] text-emerald-400 font-bold">Goodreturns Kerala Rate</span>
+          <span class="text-[9px] text-emerald-400 font-bold" id="gl-live-source">Goodreturns Kerala Rate</span>
         </div>
         <div class="p-3 rounded-xl bg-slate-900 border border-white/10">
           <span class="text-[10px] text-slate-400 uppercase block">18 Karat Gold</span>
-          <div class="text-lg font-bold text-slate-300 mono mt-1">₹10,846 <span
+          <div class="text-lg font-bold text-slate-300 mono mt-1"><span id="gl-live-18k">₹--</span> <span
               class="text-[11px] font-normal text-slate-400">/ gram</span></div>
           <span class="text-[9px] text-slate-500">Reference standard</span>
         </div>
@@ -1551,6 +1551,10 @@
         const gold = await res.json();
         document.getElementById('gl-gold-grams').value = gold.grams;
         document.getElementById('gl-gold-rate').value = gold.market_rate_per_gram;
+        if (gold.rate_24k) document.getElementById('gl-live-24k').innerText = `₹${Math.round(gold.rate_24k).toLocaleString('en-IN')}`;
+        if (gold.rate_22k) document.getElementById('gl-live-22k').innerText = `₹${Math.round(gold.rate_22k).toLocaleString('en-IN')}`;
+        if (gold.rate_18k) document.getElementById('gl-live-18k').innerText = `₹${Math.round(gold.rate_18k).toLocaleString('en-IN')}`;
+        if (gold.source) document.getElementById('gl-live-source').innerText = gold.source;
         calcGoldLive();
 
         // Loans

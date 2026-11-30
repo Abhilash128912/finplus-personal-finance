@@ -5,11 +5,56 @@ Formula: Grams × 22K Rate/Gram (Goodreturns Kerala) minus 23% pledge/depreciati
 Updates account 1230 in SQLite.
 """
 
-from typing import Dict, Any
+import html
+import re
+import time
+from typing import Dict, Any, Optional
+import requests
 from src.db.database import get_connection
 from src.utils.time_and_logger import setup_logger, get_utc_iso, get_ist_now
 
 logger = setup_logger("GoldEngine")
+
+_LIVE_GOLD_CACHE: Dict[str, Any] = {"ts": 0.0, "rates": None}
+_CACHE_TTL_SECONDS = 900  # 15 minutes
+
+
+def fetch_live_kerala_gold_rates(force_refresh: bool = False) -> Optional[Dict[str, Any]]:
+    """Fetches live 24K, 22K, and 18K gold rates per gram from Goodreturns Kerala."""
+    now = time.time()
+    if not force_refresh and _LIVE_GOLD_CACHE["rates"] and (now - _LIVE_GOLD_CACHE["ts"]) < _CACHE_TTL_SECONDS:
+        return _LIVE_GOLD_CACHE["rates"]
+
+    try:
+        resp = requests.get(
+            "https://www.goodreturns.in/gold-rates/kerala.html",
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=8,
+        )
+        if resp.status_code != 200:
+            return _LIVE_GOLD_CACHE["rates"]
+
+        clean = html.unescape(re.sub(r"<[^>]+>", " ", resp.text))
+        clean = re.sub(r"\s+", " ", clean)
+        m = re.search(
+            r"Today Gold Price Per Gram in Kerala.*?24K\s+22K\s+18K\s+1\s+₹\s*([\d,]+).*?₹\s*([\d,]+).*?₹\s*([\d,]+)",
+            clean,
+        )
+        if not m:
+            return _LIVE_GOLD_CACHE["rates"]
+
+        rates = {
+            "rate_24k": float(m.group(1).replace(",", "")),
+            "rate_22k": float(m.group(2).replace(",", "")),
+            "rate_18k": float(m.group(3).replace(",", "")),
+            "source": "Goodreturns Kerala (Live)",
+        }
+        _LIVE_GOLD_CACHE["ts"] = now
+        _LIVE_GOLD_CACHE["rates"] = rates
+        return rates
+    except Exception as exc:
+        logger.warning(f"Failed to fetch live Goodreturns Kerala gold rates: {exc}")
+        return _LIVE_GOLD_CACHE["rates"]
 
 class GoldEngine:
     @staticmethod
@@ -23,14 +68,22 @@ class GoldEngine:
         finally:
             conn.close()
 
+        live = fetch_live_kerala_gold_rates()
+
         if not row:
             grams = 80.0
-            rate = 13256.0
+            rate = live["rate_22k"] if live else 13256.0
             haircut_pct = 23.0
         else:
             grams = float(row["grams"])
             rate = float(row["market_rate_per_gram"])
             haircut_pct = float(row["haircut_pct"])
+            if grams == 0.0 and live:
+                rate = live["rate_22k"]
+
+        rate_24k = live["rate_24k"] if live else round(rate * 24.0 / 22.0)
+        rate_22k = live["rate_22k"] if live else rate
+        rate_18k = live["rate_18k"] if live else round(rate * 18.0 / 22.0)
 
         gross = round(grams * rate, 2)
         haircut = round(gross * (haircut_pct / 100.0), 2)
@@ -40,7 +93,11 @@ class GoldEngine:
             "grams": grams,
             "purity": "22 Karat (91.6% Purity)",
             "market_rate_per_gram": rate,
-            "source": "Goodreturns Kerala / India",
+            "rate_24k": rate_24k,
+            "rate_22k": rate_22k,
+            "rate_18k": rate_18k,
+            "live_rate_fetched": bool(live),
+            "source": live["source"] if live else "Goodreturns Kerala / India (Cached)",
             "gross_market_value": gross,
             "haircut_pct": haircut_pct,
             "haircut_deduction": haircut,
