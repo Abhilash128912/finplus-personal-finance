@@ -289,3 +289,42 @@ def test_pnb_and_ksfe_gold_loans_daily_accrual(temp_db):
 
     tb = DoubleEntryEngine.get_trial_balance()
     assert tb["is_balanced"] is True
+
+
+def test_ltv_snapshots_pay_loan_and_redeem_mf(temp_db):
+    client = TestClient(app)
+    GoldEngine.update_gold_holding(grams=100.0, rate=10000.0)
+    r_loan = client.post(
+        "/api/loans",
+        json={"loan_name": "PNB Test", "account_code": "2230", "principal": 500000.0, "start_date": "2026-11-01", "annual_rate_pct": 9.5, "mode": "AUTO"},
+    )
+    assert r_loan.status_code == 200
+    loan_id = r_loan.json()["id"]
+
+    ltv = client.get("/api/gold-ltv").json()
+    assert ltv["gross_gold_value"] == 1000000.0
+    assert ltv["ltv_pct"] > 50.0
+    assert ltv["risk_level"] == "SAFE"
+
+    pay = client.post(f"/api/loans/{loan_id}/pay", json={"amount": 10000.0, "bank_account_code": "1110", "pay_type": "INTEREST"})
+    assert pay.status_code == 200
+    assert pay.json()["status"] == "PAID"
+
+    # Snapshot recorded via /api/status
+    st = client.get("/api/status")
+    assert st.status_code == 200
+    snaps = client.get("/api/snapshots").json()
+    assert len(snaps) == 1
+
+    # Redeem MF
+    conn = db_mod.get_connection()
+    try:
+        conn.execute(
+            "INSERT INTO mutual_funds (scheme_code, scheme_name, category, units, avg_buy_nav, latest_nav, nav_date, sip_day, monthly_sip_amount, last_sip_month, last_updated) VALUES ('149185', 'Kotak', 'Multi-Cap', 100.0, 20.0, 25.0, '01-12-2026', 2, 0.0, '', '2026-12-01T00:00:00Z');"
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    red = client.post("/api/mutual-funds/149185/redeem", json={"units": 40.0, "bank_account_code": "1110"})
+    assert red.status_code == 200
+    assert red.json()["proceeds"] == 1000.0

@@ -292,3 +292,51 @@ class MutualFundsTracker:
 
         return {"status": "COMPLETED", "month": current_ym, "sips_posted": len(posted), "details": posted}
 
+    @staticmethod
+    def redeem_fund(scheme_code: str, units: float, bank_account_code: str = "1110") -> Dict[str, Any]:
+        """Redeems/sells MF units at latest NAV, posts Dr Bank / Cr 1210 JV, and syncs Balance Sheet."""
+        from src.accounting.double_entry_engine import DoubleEntryEngine
+
+        sell_units = round(float(units), 4)
+        if sell_units <= 0:
+            raise ValueError("Units to redeem must be positive.")
+
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT id, scheme_name, units, latest_nav FROM mutual_funds WHERE scheme_code = ?;", (scheme_code,))
+            row = cursor.fetchone()
+            if not row:
+                raise ValueError(f"Scheme {scheme_code} not found.")
+            existing_units = float(row["units"])
+            if sell_units > existing_units + 1e-4:
+                raise ValueError(f"Cannot redeem {sell_units} units; only {existing_units} units held.")
+
+            nav = float(row["latest_nav"])
+            proceeds = round(sell_units * nav, 2)
+            remaining = round(max(0.0, existing_units - sell_units), 4)
+            scheme_name = row["scheme_name"]
+
+            if remaining < 0.0001:
+                cursor.execute("DELETE FROM mutual_funds WHERE id = ?;", (row["id"],))
+            else:
+                cursor.execute("UPDATE mutual_funds SET units = ?, last_updated = ? WHERE id = ?;", (remaining, get_utc_iso(), row["id"]))
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+        voucher = DoubleEntryEngine.post_voucher(
+            voucher_date=get_ist_now().strftime("%Y-%m-%d"),
+            narration=f"Redeemed {sell_units:.4f} units @ ₹{nav} - {scheme_name}",
+            entries=[
+                {"account_code": bank_account_code, "debit": proceeds, "credit": 0.0},
+                {"account_code": "1210", "debit": 0.0, "credit": proceeds},
+            ],
+            source="MF_REDEEM",
+        )
+        MutualFundsTracker.sync_valuation_to_balance_sheet()
+        return {"status": "REDEEMED", "scheme_code": scheme_code, "units_sold": sell_units, "proceeds": proceeds, "voucher_no": voucher["voucher_no"]}
+

@@ -80,6 +80,15 @@ class LoanCreateInput(BaseModel):
     mode: str = "AUTO"
     manual_realized_interest: float = 0.0
 
+class LoanPayInput(BaseModel):
+    amount: float
+    bank_account_code: str = "1110"
+    pay_type: str = "PRINCIPAL"
+
+class MfRedeemInput(BaseModel):
+    units: float
+    bank_account_code: str = "1110"
+
 class AccountInput(BaseModel):
     code: str
     name: str
@@ -180,12 +189,57 @@ def serve_dashboard():
 def health_check():
     return {"status": "ok", "app": APP_NAME, "app_code": APP_CODE, "port": SERVER_PORT}
 
+def _record_daily_snapshot(bs: Dict[str, Any]):
+    """Upserts today's IST Net Worth & portfolio snapshot into net_worth_snapshots."""
+    snap_date = get_ist_now().strftime("%Y-%m-%d")
+    gold_val = 0.0
+    mf_val = 0.0
+    for inv in bs.get("assets", {}).get("investments", []):
+        if inv.get("code") == "1230":
+            gold_val = float(inv.get("balance", 0.0))
+        elif inv.get("code") == "1210":
+            mf_val = float(inv.get("balance", 0.0))
+
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO net_worth_snapshots (snapshot_date, net_worth, total_assets, total_liabilities, gold_value, mf_value, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(snapshot_date) DO UPDATE SET
+                net_worth = excluded.net_worth,
+                total_assets = excluded.total_assets,
+                total_liabilities = excluded.total_liabilities,
+                gold_value = excluded.gold_value,
+                mf_value = excluded.mf_value,
+                updated_at = excluded.updated_at;
+            """,
+            (
+                snap_date,
+                float(bs["net_worth"]),
+                float(bs["assets"]["total_assets"]),
+                float(bs["liabilities"]["total_liabilities"]),
+                gold_val,
+                mf_val,
+                get_utc_iso(),
+            ),
+        )
+        conn.commit()
+    except Exception as exc:
+        conn.rollback()
+        logger.warning(f"Snapshot record skipped: {exc}")
+    finally:
+        conn.close()
+
+
 @app.get("/api/status")
 def get_system_status():
     _trigger_auto_sync_if_due()
     tb = DoubleEntryEngine.get_trial_balance()
     bs = DoubleEntryEngine.get_balance_sheet()
     pnl = DoubleEntryEngine.get_income_statement()
+    _record_daily_snapshot(bs)
     return {
         "app_name": APP_NAME,
         "app_code": APP_CODE,
@@ -397,6 +451,14 @@ def sync_mutual_funds():
     """Forces an immediate live NAV refresh across all schemes from AMFI."""
     return MutualFundsTracker.sync_all_amfi_navs()
 
+@app.post("/api/mutual-funds/{scheme_code}/redeem")
+def redeem_mutual_fund(scheme_code: str, req: MfRedeemInput):
+    """Redeems MF units and posts Dr Bank / Cr 1210."""
+    try:
+        return MutualFundsTracker.redeem_fund(scheme_code, req.units, req.bank_account_code)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
 # ==================== GOLD & LOAN SUB-LEDGERS ====================
 
 @app.get("/api/gold")
@@ -454,6 +516,48 @@ def delete_loan(loan_id: int):
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
     return {"status": "DELETED", "loan_id": loan_id}
+
+@app.post("/api/loans/{loan_id}/pay")
+def pay_loan(loan_id: int, req: LoanPayInput):
+    """1-tap loan principal repayment or interest payment."""
+    try:
+        return LoanEngine.pay_loan(loan_id, req.amount, req.bank_account_code, req.pay_type)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
+@app.get("/api/gold-ltv")
+def get_gold_ltv():
+    """Computes Gold Loan-to-Value (LTV %) safety meter against 75% bank pledge limit."""
+    gold = GoldEngine.get_gold_valuation()
+    loans = LoanEngine.get_loans()
+    gross_gold = float(gold.get("gross_market_value", 0.0))
+    total_loans = round(sum(float(l.get("total_liability", 0.0)) for l in loans if l.get("account_code") == "2230"), 2)
+    ltv_pct = round((total_loans / gross_gold) * 100.0, 2) if gross_gold > 0 else 0.0
+    max_safe_loan = round(gross_gold * 0.75, 2)
+    headroom = round(max_safe_loan - total_loans, 2)
+    risk = "HIGH" if ltv_pct > 75.0 else ("WATCH" if ltv_pct >= 65.0 else "SAFE")
+    return {
+        "gross_gold_value": gross_gold,
+        "total_gold_loans": total_loans,
+        "ltv_pct": ltv_pct,
+        "max_safe_loan_75pct": max_safe_loan,
+        "safe_headroom": headroom,
+        "risk_level": risk,
+    }
+
+@app.get("/api/snapshots")
+def get_net_worth_snapshots(limit: int = 30):
+    """Returns chronological Net Worth history snapshots."""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT snapshot_date, net_worth, total_assets, total_liabilities, gold_value, mf_value FROM net_worth_snapshots ORDER BY snapshot_date ASC LIMIT ?;",
+            (limit,),
+        )
+        return [dict(r) for r in cursor.fetchall()]
+    finally:
+        conn.close()
 
 # ==================== TRADING JOURNAL BRIDGE & ALERTS ====================
 

@@ -231,3 +231,57 @@ class LoanEngine:
             raise
         finally:
             conn.close()
+
+    @staticmethod
+    def pay_loan(loan_id: int, amount: float, bank_account_code: str = "1110", pay_type: str = "PRINCIPAL") -> Dict[str, Any]:
+        """Records a 1-tap loan principal repayment or interest payment with double-entry JV."""
+        from src.accounting.double_entry_engine import DoubleEntryEngine
+
+        amt = round(float(amount), 2)
+        if amt <= 0:
+            raise ValueError("Payment amount must be positive.")
+
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT loan_name, account_code, principal FROM loans WHERE id = ?;", (loan_id,))
+            row = cursor.fetchone()
+            if not row:
+                raise ValueError(f"Loan #{loan_id} not found.")
+            loan_name = row["loan_name"]
+            account_code = row["account_code"]
+            old_principal = float(row["principal"])
+
+            if pay_type.upper() == "PRINCIPAL":
+                new_principal = round(max(0.0, old_principal - amt), 2)
+                cursor.execute("UPDATE loans SET principal = ? WHERE id = ?;", (new_principal, loan_id))
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+        today_str = get_ist_now().strftime("%Y-%m-%d")
+        if pay_type.upper() == "INTEREST":
+            voucher = DoubleEntryEngine.post_voucher(
+                voucher_date=today_str,
+                narration=f"Loan Interest Paid - {loan_name}",
+                entries=[
+                    {"account_code": "5210", "debit": amt, "credit": 0.0},
+                    {"account_code": bank_account_code, "debit": 0.0, "credit": amt},
+                ],
+                source="LOAN_PAYMENT",
+            )
+        else:
+            voucher = DoubleEntryEngine.post_voucher(
+                voucher_date=today_str,
+                narration=f"Loan Principal Repaid - {loan_name}",
+                entries=[
+                    {"account_code": account_code, "debit": amt, "credit": 0.0},
+                    {"account_code": bank_account_code, "debit": 0.0, "credit": amt},
+                ],
+                source="LOAN_PAYMENT",
+            )
+
+        return {"status": "PAID", "loan_id": loan_id, "amount": amt, "pay_type": pay_type.upper(), "voucher_no": voucher["voucher_no"]}

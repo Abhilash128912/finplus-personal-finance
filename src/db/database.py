@@ -242,6 +242,18 @@ def init_database():
                 dispatched_at VARCHAR(50) NOT NULL
             );
             """)
+            db.execute("""
+            CREATE TABLE IF NOT EXISTS net_worth_snapshots (
+                id SERIAL PRIMARY KEY,
+                snapshot_date VARCHAR(20) UNIQUE NOT NULL,
+                net_worth DOUBLE PRECISION NOT NULL,
+                total_assets DOUBLE PRECISION NOT NULL,
+                total_liabilities DOUBLE PRECISION NOT NULL,
+                gold_value DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+                mf_value DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+                updated_at VARCHAR(50) NOT NULL
+            );
+            """)
         else:
             # SQLite
             db.execute("PRAGMA journal_mode = WAL;")
@@ -331,6 +343,18 @@ def init_database():
                 message TEXT NOT NULL,
                 category TEXT NOT NULL,
                 dispatched_at TEXT NOT NULL
+            );
+            """)
+            db.execute("""
+            CREATE TABLE IF NOT EXISTS net_worth_snapshots (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                snapshot_date TEXT UNIQUE NOT NULL,
+                net_worth REAL NOT NULL,
+                total_assets REAL NOT NULL,
+                total_liabilities REAL NOT NULL,
+                gold_value REAL NOT NULL DEFAULT 0.0,
+                mf_value REAL NOT NULL DEFAULT 0.0,
+                updated_at TEXT NOT NULL
             );
             """)
 

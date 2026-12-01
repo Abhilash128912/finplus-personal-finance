@@ -176,6 +176,31 @@
     </div>
   </section>
 
+  <!-- NET WORTH & GOLD LTV SAFETY SUMMARY STRIP -->
+  <section class="grid grid-cols-1 md:grid-cols-2 gap-3">
+    <div class="glass-card p-3.5 border-cyan-500/20">
+      <div class="flex justify-between items-center mb-2">
+        <span class="text-[11px] font-bold text-white uppercase tracking-wider">📈 Net Worth History</span>
+        <span class="text-[10px] text-slate-400 mono" id="nw-snap-count">Loading...</span>
+      </div>
+      <div id="nw-trend-chart" class="h-16 flex items-end gap-1.5 px-1"></div>
+    </div>
+
+    <div class="glass-card p-3.5 border-amber-500/25">
+      <div class="flex justify-between items-center mb-1.5">
+        <span class="text-[11px] font-bold text-white uppercase tracking-wider">🛡️ Gold Loan Safety (LTV %)</span>
+        <span id="ltv-risk-badge" class="text-[10px] px-2 py-0.5 rounded font-bold mono bg-slate-800 text-slate-300">--</span>
+      </div>
+      <div class="flex justify-between text-xs mono mb-1.5">
+        <span class="text-slate-300">LTV: <strong id="ltv-pct-val" class="text-white">0%</strong> (75% Limit)</span>
+        <span class="text-slate-400" id="ltv-headroom-val">Headroom: ₹0</span>
+      </div>
+      <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
+        <div id="ltv-progress-bar" class="h-full bg-emerald-400 transition-all" style="width: 0%"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- DESKTOP NAVIGATION TABS -->
   <nav class="hidden md:flex items-center gap-3 border-b border-white/10 text-xs font-semibold overflow-x-auto pb-1">
     <button onclick="switchTab('balancesheet')" id="dtab-balancesheet"
@@ -439,11 +464,12 @@
               <th class="py-2.5 px-3 text-right">Invested ₹</th>
               <th class="py-2.5 px-3 text-right text-white">Current ₹</th>
               <th class="py-2.5 px-3 text-right text-emerald-400">Profit/Loss (Return)</th>
+              <th class="py-2.5 px-3 text-right">Action</th>
             </tr>
           </thead>
           <tbody id="mf-holdings-tbody" class="divide-y divide-white/5 text-slate-200">
             <tr>
-              <td colspan="8" class="text-center py-4 text-slate-400">Loading portfolio from SQLite...</td>
+              <td colspan="9" class="text-center py-4 text-slate-400">Loading portfolio from SQLite...</td>
             </tr>
           </tbody>
         </table>
@@ -1122,8 +1148,106 @@
             modeEl.className = 'text-[10px] px-2.5 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold mono';
           }
         }
+        loadSnapshotsAndLtv();
       } catch (e) {
         console.error('Failed loading status HUD', e);
+      }
+    }
+
+    async function loadSnapshotsAndLtv() {
+      try {
+        const [sRes, lRes] = await Promise.all([
+          fetch(`${API_BASE}/api/snapshots`),
+          fetch(`${API_BASE}/api/gold-ltv`)
+        ]);
+        if (sRes.ok) {
+          const snaps = await sRes.json();
+          document.getElementById('nw-snap-count').innerText = `${snaps.length} day(s)`;
+          const chart = document.getElementById('nw-trend-chart');
+          if (snaps.length === 0) {
+            chart.innerHTML = '<span class="text-[11px] text-slate-400">No snapshots yet.</span>';
+          } else {
+            const maxAbs = Math.max(...snaps.map(s => Math.abs(s.net_worth)), 1);
+            chart.innerHTML = snaps.slice(-14).map(s => {
+              const pct = Math.max(12, Math.round((Math.abs(s.net_worth) / maxAbs) * 100));
+              const col = s.net_worth >= 0 ? 'bg-emerald-400' : 'bg-rose-400';
+              return `<div class="flex-1 flex flex-col items-center justify-end h-full" title="${s.snapshot_date}: ₹${Math.round(s.net_worth).toLocaleString('en-IN')}">
+                <div class="w-full max-w-[18px] rounded-t ${col}" style="height:${pct}%"></div>
+              </div>`;
+            }).join('');
+          }
+        }
+        if (lRes.ok) {
+          const ltv = await lRes.json();
+          document.getElementById('ltv-pct-val').innerText = `${ltv.ltv_pct}%`;
+          document.getElementById('ltv-headroom-val').innerText = `Headroom: ₹${Math.round(ltv.safe_headroom).toLocaleString('en-IN')}`;
+          const bar = document.getElementById('ltv-progress-bar');
+          const badge = document.getElementById('ltv-risk-badge');
+          bar.style.width = `${Math.min(100, ltv.ltv_pct)}%`;
+          if (ltv.risk_level === 'HIGH') {
+            bar.className = 'h-full bg-rose-500 transition-all';
+            badge.className = 'text-[10px] px-2 py-0.5 rounded font-bold mono bg-rose-500/20 text-rose-300';
+            badge.innerText = 'HIGH (>75%)';
+          } else if (ltv.risk_level === 'WATCH') {
+            bar.className = 'h-full bg-amber-400 transition-all';
+            badge.className = 'text-[10px] px-2 py-0.5 rounded font-bold mono bg-amber-500/20 text-amber-300';
+            badge.innerText = 'WATCH (65-75%)';
+          } else {
+            bar.className = 'h-full bg-emerald-400 transition-all';
+            badge.className = 'text-[10px] px-2 py-0.5 rounded font-bold mono bg-emerald-500/20 text-emerald-300';
+            badge.innerText = 'SAFE (<65%)';
+          }
+        }
+      } catch (e) {
+        console.error('Snapshots/LTV load failed', e);
+      }
+    }
+
+    async function payLoanPrompt(loanId, loanName) {
+      const amtStr = prompt(`Enter payment amount (₹) for ${loanName}:`);
+      if (!amtStr) return;
+      const amount = parseFloat(amtStr);
+      if (!amount || amount <= 0) return alert('Enter a valid amount.');
+      const isInterest = confirm('Click OK for INTEREST payment, or Cancel for PRINCIPAL repayment.');
+      const pay_type = isInterest ? 'INTEREST' : 'PRINCIPAL';
+      try {
+        const res = await fetch(`${API_BASE}/api/loans/${loanId}/pay`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount, bank_account_code: '1110', pay_type })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Payment failed');
+        alert(`Recorded ${pay_type} payment ₹${amount} (${data.voucher_no})`);
+        loadGoldAndLoans();
+        loadBalanceSheet();
+        loadJournal();
+        loadStatusHUD();
+      } catch (e) {
+        alert('Error: ' + e.message);
+      }
+    }
+
+    async function redeemMfPrompt(schemeCode, schemeName, maxUnits) {
+      const unitsStr = prompt(`Enter units to sell/redeem from ${schemeName} (Max: ${maxUnits}):`);
+      if (!unitsStr) return;
+      const units = parseFloat(unitsStr);
+      if (!units || units <= 0) return alert('Enter valid units.');
+      try {
+        const res = await fetch(`${API_BASE}/api/mutual-funds/${schemeCode}/redeem`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ units, bank_account_code: '1110' })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Redeem failed');
+        alert(`Redeemed ${data.units_sold} units for ₹${data.proceeds} (${data.voucher_no})`);
+        loadMutualFunds();
+        loadBalanceSheet();
+        loadJournal();
+        loadStatusHUD();
+      } catch (e) {
+        alert('Error: ' + e.message);
       }
     }
 
@@ -1604,6 +1728,10 @@
             <td class="py-2.5 px-3 text-right mono text-slate-300">₹${h.invested_amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
             <td class="py-2.5 px-3 text-right mono font-bold text-white">₹${h.current_valuation.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
             <td class="py-2.5 px-3 text-right mono font-bold text-emerald-400">+₹${h.net_pnl.toLocaleString('en-IN', { maximumFractionDigits: 0 })} (+${h.return_pct}%)</td>
+            <td class="py-2.5 px-3 text-right">
+              <button onclick="redeemMfPrompt('${h.scheme_code}', '${h.scheme_name.replace(/'/g, '')}', ${h.units})"
+                class="px-2 py-1 rounded bg-purple-500/20 text-purple-300 hover:bg-purple-500/35 text-[10px] font-bold">Sell</button>
+            </td>
           `;
           tbody.appendChild(tr);
         });
@@ -1665,7 +1793,8 @@
               ${daysBadge}
             </td>
             <td class="py-2.5 px-3 text-right mono font-extrabold text-white">₹${l.total_liability.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
-            <td class="py-2.5 px-3 text-right">
+            <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
+              <button onclick="payLoanPrompt(${l.id}, '${l.loan_name.replace(/'/g, '')}')" class="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/35 text-[10px] font-bold">Pay</button>
               <button onclick="deleteLoan(${l.id})" class="px-2 py-1 rounded bg-rose-500/15 text-rose-300 hover:bg-rose-500/30 text-[10px] font-bold">Close</button>
             </td>
           `;
