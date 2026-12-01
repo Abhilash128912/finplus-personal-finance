@@ -216,3 +216,33 @@ def test_backup_export_and_import_roundtrip(temp_db):
     assert imp.json()["status"] == "RESTORED"
     assert imp.json()["accounts_restored"] == len(payload["data"]["accounts"])
     assert imp.json()["vouchers_restored"] == len(payload["data"]["journal_vouchers"])
+
+
+def test_auto_sip_posts_once_per_month_and_balances(temp_db):
+    from src.integrations.mf_tracker import MutualFundsTracker
+    from src.utils.time_and_logger import get_ist_now
+
+    today_day = get_ist_now().day
+    conn = db_mod.get_connection()
+    try:
+        conn.execute(
+            """
+            INSERT INTO mutual_funds (scheme_code, scheme_name, category, units, avg_buy_nav, latest_nav, nav_date, sip_day, monthly_sip_amount, last_sip_month, last_updated)
+            VALUES ('149185', 'Kotak Multi Cap', 'Multi-Cap', 100.0, 20.0, 25.0, '01-12-2026', ?, 5000.0, '', '2026-12-01T00:00:00Z');
+            """,
+            (today_day,),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    res1 = MutualFundsTracker.process_due_sips()
+    assert res1["sips_posted"] == 1
+    assert res1["details"][0]["units_added"] == 200.0  # 5000 / 25
+
+    # Second call in the same month must be idempotent (0 posted)
+    res2 = MutualFundsTracker.process_due_sips()
+    assert res2["sips_posted"] == 0
+
+    tb = DoubleEntryEngine.get_trial_balance()
+    assert tb["is_balanced"] is True

@@ -202,9 +202,13 @@ def init_database():
                 latest_nav DOUBLE PRECISION NOT NULL,
                 nav_date VARCHAR(50) NOT NULL,
                 sip_day INTEGER DEFAULT 10,
+                monthly_sip_amount DOUBLE PRECISION DEFAULT 0.0,
+                last_sip_month VARCHAR(10) DEFAULT '',
                 last_updated VARCHAR(50) NOT NULL
             );
             """)
+            db.execute("ALTER TABLE mutual_funds ADD COLUMN IF NOT EXISTS monthly_sip_amount DOUBLE PRECISION DEFAULT 0.0;")
+            db.execute("ALTER TABLE mutual_funds ADD COLUMN IF NOT EXISTS last_sip_month VARCHAR(10) DEFAULT '';")
             db.execute("""
             CREATE TABLE IF NOT EXISTS gold_holdings (
                 id SERIAL PRIMARY KEY,
@@ -283,9 +287,19 @@ def init_database():
                 latest_nav REAL NOT NULL,
                 nav_date TEXT NOT NULL,
                 sip_day INTEGER DEFAULT 10,
+                monthly_sip_amount REAL DEFAULT 0.0,
+                last_sip_month TEXT DEFAULT '',
                 last_updated TEXT NOT NULL
             );
             """)
+            for _col_sql in (
+                "ALTER TABLE mutual_funds ADD COLUMN monthly_sip_amount REAL DEFAULT 0.0;",
+                "ALTER TABLE mutual_funds ADD COLUMN last_sip_month TEXT DEFAULT '';",
+            ):
+                try:
+                    db.execute(_col_sql)
+                except Exception:
+                    pass
             db.execute("""
             CREATE TABLE IF NOT EXISTS gold_holdings (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -27,7 +27,10 @@ class MutualFundsTracker:
         try:
             cursor = conn.cursor()
             cursor.execute("""
-            SELECT id, scheme_code, scheme_name, category, units, avg_buy_nav, latest_nav, nav_date, sip_day, last_updated
+            SELECT id, scheme_code, scheme_name, category, units, avg_buy_nav, latest_nav, nav_date, sip_day,
+                   COALESCE(monthly_sip_amount, 0.0) AS monthly_sip_amount,
+                   COALESCE(last_sip_month, '') AS last_sip_month,
+                   last_updated
             FROM mutual_funds
             ORDER BY id ASC;
             """)
@@ -62,6 +65,8 @@ class MutualFundsTracker:
                 "latest_nav": latest_nav,
                 "nav_date": f["nav_date"],
                 "sip_day": f["sip_day"],
+                "monthly_sip_amount": round(float(f["monthly_sip_amount"] or 0.0), 2),
+                "last_sip_month": f["last_sip_month"] or "",
                 "invested_amount": invested,
                 "current_valuation": current,
                 "net_pnl": pnl,
@@ -84,7 +89,7 @@ class MutualFundsTracker:
         }
 
     @staticmethod
-    def add_fund(scheme_code: str, scheme_name: str, category: str, units: float, avg_buy_nav: float, sip_day: int = 10) -> Dict[str, Any]:
+    def add_fund(scheme_code: str, scheme_name: str, category: str, units: float, avg_buy_nav: float, sip_day: int = 10, monthly_sip_amount: float = 0.0) -> Dict[str, Any]:
         """Adds a new mutual fund scheme and fetches its live AMFI NAV."""
         live_nav = avg_buy_nav
         nav_date = get_ist_now().strftime("%d-%m-%Y")
@@ -108,13 +113,15 @@ class MutualFundsTracker:
         try:
             cursor = conn.cursor()
             cursor.execute("""
-            INSERT INTO mutual_funds (scheme_code, scheme_name, category, units, avg_buy_nav, latest_nav, nav_date, sip_day, last_updated)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO mutual_funds (scheme_code, scheme_name, category, units, avg_buy_nav, latest_nav, nav_date, sip_day, monthly_sip_amount, last_updated)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(scheme_code) DO UPDATE SET
                 units = mutual_funds.units + excluded.units,
                 latest_nav = excluded.latest_nav,
+                sip_day = excluded.sip_day,
+                monthly_sip_amount = CASE WHEN excluded.monthly_sip_amount > 0 THEN excluded.monthly_sip_amount ELSE mutual_funds.monthly_sip_amount END,
                 last_updated = excluded.last_updated;
-            """, (scheme_code, scheme_name, category, units, avg_buy_nav, live_nav, nav_date, sip_day, get_utc_iso()))
+            """, (scheme_code, scheme_name, category, units, avg_buy_nav, live_nav, nav_date, sip_day, monthly_sip_amount, get_utc_iso()))
             conn.commit()
         except Exception:
             conn.rollback()
@@ -195,4 +202,93 @@ class MutualFundsTracker:
         finally:
             conn.close()
         logger.info(f"Account 1210 (Mutual Funds) updated on Balance Sheet to ₹{tot_val}.")
+
+    @staticmethod
+    def update_sip_config(scheme_code: str, monthly_sip_amount: float, sip_day: int) -> Dict[str, Any]:
+        """Updates monthly Auto-SIP amount and SIP day for an existing mutual fund scheme."""
+        conn = get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                "UPDATE mutual_funds SET monthly_sip_amount = ?, sip_day = ?, last_updated = ? WHERE scheme_code = ?;",
+                (round(float(monthly_sip_amount), 2), int(sip_day), get_utc_iso(), scheme_code),
+            )
+            if cursor.rowcount == 0:
+                raise ValueError(f"Mutual fund scheme {scheme_code} not found.")
+            conn.commit()
+        finally:
+            conn.close()
+        return {"status": "UPDATED", "scheme_code": scheme_code, "monthly_sip_amount": monthly_sip_amount, "sip_day": sip_day}
+
+    @staticmethod
+    def process_due_sips() -> Dict[str, Any]:
+        """Automatically posts monthly SIP installments due today or earlier this month (idempotent per month)."""
+        from src.accounting.double_entry_engine import DoubleEntryEngine
+
+        now_ist = get_ist_now()
+        current_ym = now_ist.strftime("%Y-%m")
+        today_str = now_ist.strftime("%Y-%m-%d")
+
+        conn = get_connection()
+        due_funds = []
+        try:
+            cursor = conn.cursor()
+            cursor.execute("""
+            SELECT id, scheme_code, scheme_name, units, avg_buy_nav, latest_nav, sip_day,
+                   COALESCE(monthly_sip_amount, 0.0) AS monthly_sip_amount,
+                   COALESCE(last_sip_month, '') AS last_sip_month
+            FROM mutual_funds
+            WHERE COALESCE(monthly_sip_amount, 0.0) > 0;
+            """)
+            for row in cursor.fetchall():
+                sip_day = int(row["sip_day"] or 10)
+                last_ym = row["last_sip_month"] or ""
+                if now_ist.day >= sip_day and last_ym != current_ym:
+                    due_funds.append(dict(row))
+        finally:
+            conn.close()
+
+        posted = []
+        for f in due_funds:
+            sip_amt = round(float(f["monthly_sip_amount"]), 2)
+            nav = float(f["latest_nav"] or 0.0) or float(f["avg_buy_nav"] or 0.0)
+            if nav <= 0 or sip_amt <= 0:
+                continue
+
+            new_units = round(sip_amt / nav, 4)
+            old_units = float(f["units"])
+            old_avg = float(f["avg_buy_nav"])
+            tot_units = round(old_units + new_units, 4)
+            new_avg = round(((old_units * old_avg) + sip_amt) / tot_units, 4) if tot_units > 0 else nav
+
+            conn = get_connection()
+            try:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "UPDATE mutual_funds SET units = ?, avg_buy_nav = ?, last_sip_month = ?, last_updated = ? WHERE id = ?;",
+                    (tot_units, new_avg, current_ym, get_utc_iso(), f["id"]),
+                )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+            finally:
+                conn.close()
+
+            # Post double-entry voucher: Dr 1210 Mutual Funds, Cr 1110 Bank Savings
+            DoubleEntryEngine.post_voucher(
+                voucher_date=today_str,
+                narration=f"Auto-SIP ₹{sip_amt:,.2f} ({new_units:.4f} units @ ₹{nav}) - {f['scheme_name']}",
+                entries=[
+                    {"account_code": "1210", "debit": sip_amt, "credit": 0.0},
+                    {"account_code": "1110", "debit": 0.0, "credit": sip_amt},
+                ],
+                source="AUTO_SIP",
+            )
+            posted.append({"scheme_code": f["scheme_code"], "amount": sip_amt, "units_added": new_units})
+
+        if posted:
+            MutualFundsTracker.sync_valuation_to_balance_sheet()
+
+        return {"status": "COMPLETED", "month": current_ym, "sips_posted": len(posted), "details": posted}
 

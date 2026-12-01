@@ -54,6 +54,11 @@ class MutualFundInput(BaseModel):
     units: float
     avg_buy_nav: float
     sip_day: int = 10
+    monthly_sip_amount: float = 0.0
+
+class SipConfigInput(BaseModel):
+    monthly_sip_amount: float
+    sip_day: int = 10
 
 class GoldUpdateInput(BaseModel):
     grams: float
@@ -106,6 +111,10 @@ def _run_auto_market_sync(force: bool = False):
             MutualFundsTracker.sync_all_amfi_navs()
         except Exception as exc:
             logger.warning(f"Auto MF NAV sync skipped: {exc}")
+        try:
+            MutualFundsTracker.process_due_sips()
+        except Exception as exc:
+            logger.warning(f"Auto-SIP processing skipped: {exc}")
         try:
             live = fetch_live_kerala_gold_rates()
             if live:
@@ -358,8 +367,22 @@ def add_mutual_fund(fund: MutualFundInput):
         category=fund.category,
         units=fund.units,
         avg_buy_nav=fund.avg_buy_nav,
-        sip_day=fund.sip_day
+        sip_day=fund.sip_day,
+        monthly_sip_amount=fund.monthly_sip_amount,
     )
+
+@app.post("/api/mutual-funds/{scheme_code}/sip")
+def update_mutual_fund_sip(scheme_code: str, sip: SipConfigInput):
+    """Configures monthly Auto-SIP amount and day for a scheme."""
+    try:
+        return MutualFundsTracker.update_sip_config(scheme_code, sip.monthly_sip_amount, sip.sip_day)
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+
+@app.post("/api/mutual-funds/process-sips")
+def process_due_sips():
+    """Processes any monthly SIP installments due up to today."""
+    return MutualFundsTracker.process_due_sips()
 
 @app.post("/api/mutual-funds/sync")
 def sync_mutual_funds():
@@ -439,7 +462,7 @@ def export_backup(download: bool = False):
         """)
         entries = [dict(r) for r in cursor.fetchall()]
 
-        cursor.execute("SELECT scheme_code, scheme_name, category, units, avg_buy_nav, latest_nav, nav_date, sip_day, last_updated FROM mutual_funds ORDER BY id ASC;")
+        cursor.execute("SELECT scheme_code, scheme_name, category, units, avg_buy_nav, latest_nav, nav_date, sip_day, COALESCE(monthly_sip_amount, 0.0) AS monthly_sip_amount, COALESCE(last_sip_month, '') AS last_sip_month, last_updated FROM mutual_funds ORDER BY id ASC;")
         mutual_funds = [dict(r) for r in cursor.fetchall()]
 
         cursor.execute("SELECT asset_name, grams, purity, market_rate_per_gram, haircut_pct, last_updated FROM gold_holdings ORDER BY id ASC;")
@@ -530,7 +553,7 @@ def import_backup(backup: BackupImportInput):
 
         for mf in mutual_funds:
             cursor.execute(
-                "INSERT INTO mutual_funds (scheme_code, scheme_name, category, units, avg_buy_nav, latest_nav, nav_date, sip_day, last_updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                "INSERT INTO mutual_funds (scheme_code, scheme_name, category, units, avg_buy_nav, latest_nav, nav_date, sip_day, monthly_sip_amount, last_sip_month, last_updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
                 (
                     mf["scheme_code"],
                     mf["scheme_name"],
@@ -540,6 +563,8 @@ def import_backup(backup: BackupImportInput):
                     float(mf.get("latest_nav", 0.0)),
                     mf.get("nav_date", ""),
                     int(mf.get("sip_day", 10)),
+                    float(mf.get("monthly_sip_amount", 0.0)),
+                    mf.get("last_sip_month", ""),
                     mf.get("last_updated", get_utc_iso()),
                 ),
             )
