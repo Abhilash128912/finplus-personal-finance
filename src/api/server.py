@@ -71,6 +71,15 @@ class LoanUpdateInput(BaseModel):
     mode: str = "AUTO"
     manual_realized_interest: float = 0.0
 
+class LoanCreateInput(BaseModel):
+    loan_name: str
+    account_code: str = "2230"
+    principal: float
+    start_date: str
+    annual_rate_pct: float
+    mode: str = "AUTO"
+    manual_realized_interest: float = 0.0
+
 class AccountInput(BaseModel):
     code: str
     name: str
@@ -123,6 +132,10 @@ def _run_auto_market_sync(force: bool = False):
                     GoldEngine.update_gold_holding(gold["grams"], live["rate_22k"])
         except Exception as exc:
             logger.warning(f"Auto gold rate sync skipped: {exc}")
+        try:
+            LoanEngine.sync_all_loan_liabilities()
+        except Exception as exc:
+            logger.warning(f"Auto loan liability sync skipped: {exc}")
     finally:
         _AUTO_SYNC_LOCK.release()
 
@@ -406,6 +419,22 @@ def get_loans():
     """Returns two-way loan schedules and accrued liabilities."""
     return LoanEngine.get_loans()
 
+@app.post("/api/loans")
+def create_loan(loan: LoanCreateInput):
+    """Creates a new loan (e.g. PNB Gold Loan 9.5% or KSFE Gold Loan 10.5%)."""
+    try:
+        return LoanEngine.create_loan(
+            loan_name=loan.loan_name,
+            account_code=loan.account_code,
+            principal=loan.principal,
+            start_date=loan.start_date,
+            rate=loan.annual_rate_pct,
+            mode=loan.mode,
+            manual_interest=loan.manual_realized_interest,
+        )
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+
 @app.post("/api/loans/{loan_id}")
 def update_loan(loan_id: int, loan: LoanUpdateInput):
     """Updates a loan's principal, interest rate, or accounting mode."""
@@ -421,6 +450,15 @@ def update_loan(loan_id: int, loan: LoanUpdateInput):
     except ValueError as ve:
         raise HTTPException(status_code=404, detail=str(ve))
     return {"status": "SUCCESS", "loan_id": loan_id}
+
+@app.delete("/api/loans/{loan_id}")
+def delete_loan(loan_id: int):
+    """Deletes/closes a loan and updates its linked liability account."""
+    try:
+        LoanEngine.delete_loan(loan_id)
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
+    return {"status": "DELETED", "loan_id": loan_id}
 
 # ==================== TRADING JOURNAL BRIDGE & ALERTS ====================
 

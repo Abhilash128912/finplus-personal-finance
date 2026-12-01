@@ -782,9 +782,12 @@
             <span class="text-[10px] px-2 py-0.5 rounded bg-rose-500/10 text-rose-300 font-bold mono">ACCOUNTS 2210 &
               5210</span>
           </div>
-          <p class="text-[11px] text-slate-400">Choose between Method A (Auto-Accrued Interest from start date & rate%
-            p.a.) or Method B (Manual Realized Interest)</p>
+          <p class="text-[11px] text-slate-400">Auto-calculates daily interest up to today from Start Date &amp; Rate % p.a. (or Manual Realized)</p>
         </div>
+        <button onclick="openAddLoanModal()"
+          class="px-3 py-1.5 rounded-xl bg-rose-500/20 text-rose-300 border border-rose-500/30 font-bold text-xs hover:bg-rose-500/30 transition">
+          + Add Gold / Bank Loan
+        </button>
       </div>
 
       <div class="overflow-x-auto">
@@ -796,13 +799,14 @@
               <th class="py-2.5 px-3">Start Date</th>
               <th class="py-2.5 px-3">Rate % p.a.</th>
               <th class="py-2.5 px-3 text-center">Accounting Mode</th>
-              <th class="py-2.5 px-3 text-right">Interest Liability (₹)</th>
+              <th class="py-2.5 px-3 text-right">Interest Up To Today (₹)</th>
               <th class="py-2.5 px-3 text-right">Total Liability (₹)</th>
+              <th class="py-2.5 px-3 text-right">Action</th>
             </tr>
           </thead>
           <tbody id="loans-tbody" class="divide-y divide-white/5 text-slate-200">
             <tr>
-              <td colspan="7" class="text-center py-4 text-slate-400">Loading loan records from SQLite...</td>
+              <td colspan="8" class="text-center py-4 text-slate-400">Loading loan records...</td>
             </tr>
           </tbody>
         </table>
@@ -910,6 +914,53 @@
         <button onclick="submitVoucher()"
           class="flex-1 py-2 rounded-lg text-xs font-bold bg-cyan-500 text-black hover:bg-cyan-400 transition">Post to
           SQLite</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 1B: ADD GOLD / BANK LOAN ==================== -->
+  <div id="loan-add-modal"
+    class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-end md:items-center justify-center p-0 md:p-4">
+    <div class="glass-card p-5 w-full max-w-md rounded-b-none md:rounded-2xl border-rose-500/40 flex flex-col gap-3">
+      <div class="flex justify-between items-center pb-2 border-b border-white/10">
+        <h3 class="text-xs font-bold text-white uppercase tracking-wider">Add Gold / Bank Loan (Auto Daily Interest)</h3>
+        <button onclick="closeAddLoanModal()" class="text-slate-400 hover:text-white text-base">✕</button>
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="fillLoanPreset('PNB Gold Loan', 9.5)"
+          class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[11px] font-bold">PNB (9.5%)</button>
+        <button type="button" onclick="fillLoanPreset('KSFE Gold Loan', 10.5)"
+          class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[11px] font-bold">KSFE (10.5%)</button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <div>
+          <label class="text-[10px] text-slate-400 block mb-0.5">Loan / Bank Name</label>
+          <input type="text" id="new-loan-name" placeholder="e.g. PNB Gold Loan #1 or Federal Bank"
+            class="w-full bg-slate-900 border border-white/10 rounded-lg p-2 text-white mono text-xs">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-0.5">Loan Amount (₹)</label>
+            <input type="number" id="new-loan-principal" placeholder="100000"
+              class="w-full bg-slate-900 border border-white/10 rounded-lg p-2 text-white mono text-xs">
+          </div>
+          <div>
+            <label class="text-[10px] text-slate-400 block mb-0.5">Interest Rate (% p.a.)</label>
+            <input type="number" step="0.1" id="new-loan-rate" placeholder="9.5"
+              class="w-full bg-slate-900 border border-white/10 rounded-lg p-2 text-white mono text-xs">
+          </div>
+        </div>
+        <div>
+          <label class="text-[10px] text-slate-400 block mb-0.5">Start Date</label>
+          <input type="date" id="new-loan-start"
+            class="w-full bg-slate-900 border border-white/10 rounded-lg p-2 text-white mono text-xs">
+        </div>
+      </div>
+      <div class="flex gap-2 pt-2 border-t border-white/10">
+        <button onclick="closeAddLoanModal()"
+          class="flex-1 py-2 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300">Cancel</button>
+        <button onclick="submitNewLoan()"
+          class="flex-1 py-2 rounded-lg text-xs font-bold bg-rose-500 text-white hover:bg-rose-400 transition">Save Loan</button>
       </div>
     </div>
   </div>
@@ -1633,6 +1684,7 @@
         tbody.innerHTML = '';
         loans.forEach(l => {
           const tr = document.createElement('tr');
+          const daysBadge = l.mode === 'AUTO' ? `<div class="text-[10px] text-slate-400 mono">${l.accrued_days || 0} days • ₹${(l.daily_interest || 0).toLocaleString('en-IN')}/day</div>` : '';
           tr.innerHTML = `
             <td class="py-2.5 px-3">
               <div class="font-bold text-white">${l.loan_name}</div>
@@ -1642,10 +1694,16 @@
             <td class="py-2.5 px-3 mono text-slate-400">${l.start_date}</td>
             <td class="py-2.5 px-3 mono text-rose-300 font-bold">${l.annual_rate_pct}% p.a.</td>
             <td class="py-2.5 px-3 text-center">
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold mono ${l.mode === 'AUTO' ? 'bg-cyan-500/10 text-cyan-400' : 'bg-purple-500/10 text-purple-400'}">${l.mode === 'AUTO' ? '⚡ Auto-Accrued' : '✍️ Manual Realized'}</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold mono ${l.mode === 'AUTO' ? 'bg-cyan-500/10 text-cyan-400' : 'bg-purple-500/10 text-purple-400'}">${l.mode === 'AUTO' ? '⚡ Auto-Daily' : '✍️ Manual'}</span>
             </td>
-            <td class="py-2.5 px-3 text-right mono font-bold text-rose-400">+₹${l.accrued_interest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+            <td class="py-2.5 px-3 text-right">
+              <div class="mono font-bold text-rose-400">+₹${l.accrued_interest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+              ${daysBadge}
+            </td>
             <td class="py-2.5 px-3 text-right mono font-extrabold text-white">₹${l.total_liability.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+            <td class="py-2.5 px-3 text-right">
+              <button onclick="deleteLoan(${l.id})" class="px-2 py-1 rounded bg-rose-500/15 text-rose-300 hover:bg-rose-500/30 text-[10px] font-bold">Close</button>
+            </td>
           `;
           tbody.appendChild(tr);
         });
@@ -1829,6 +1887,55 @@ Margin: ₹${data.trading_margin}`);
         loadStatusHUD();
       } catch (e) {
         alert('Error posting voucher: ' + e.message);
+      }
+    }
+
+    function openAddLoanModal() {
+      document.getElementById('new-loan-name').value = '';
+      document.getElementById('new-loan-principal').value = '';
+      document.getElementById('new-loan-rate').value = '9.5';
+      document.getElementById('new-loan-start').value = new Date().toISOString().split('T')[0];
+      document.getElementById('loan-add-modal').classList.remove('hidden');
+    }
+    function closeAddLoanModal() {
+      document.getElementById('loan-add-modal').classList.add('hidden');
+    }
+    function fillLoanPreset(name, rate) {
+      document.getElementById('new-loan-name').value = name;
+      document.getElementById('new-loan-rate').value = rate;
+    }
+    async function submitNewLoan() {
+      const loan_name = document.getElementById('new-loan-name').value.trim();
+      const principal = parseFloat(document.getElementById('new-loan-principal').value) || 0;
+      const annual_rate_pct = parseFloat(document.getElementById('new-loan-rate').value) || 0;
+      const start_date = document.getElementById('new-loan-start').value;
+      if (!loan_name || principal <= 0 || !start_date) return alert('Enter loan name, amount, and start date.');
+      try {
+        const res = await fetch(`${API_BASE}/api/loans`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ loan_name, account_code: '2230', principal, start_date, annual_rate_pct, mode: 'AUTO' })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Failed adding loan');
+        closeAddLoanModal();
+        loadGoldAndLoans();
+        loadBalanceSheet();
+        loadStatusHUD();
+      } catch (e) {
+        alert('Error adding loan: ' + e.message);
+      }
+    }
+    async function deleteLoan(loanId) {
+      if (!confirm('Close and remove this loan?')) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/loans/${loanId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Delete failed');
+        loadGoldAndLoans();
+        loadBalanceSheet();
+        loadStatusHUD();
+      } catch (e) {
+        alert('Error closing loan: ' + e.message);
       }
     }
 

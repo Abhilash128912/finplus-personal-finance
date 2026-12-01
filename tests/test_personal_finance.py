@@ -246,3 +246,46 @@ def test_auto_sip_posts_once_per_month_and_balances(temp_db):
 
     tb = DoubleEntryEngine.get_trial_balance()
     assert tb["is_balanced"] is True
+
+
+def test_pnb_and_ksfe_gold_loans_daily_accrual(temp_db):
+    from datetime import timedelta
+    from src.utils.time_and_logger import get_ist_now
+
+    client = TestClient(app)
+    ten_days_ago = (get_ist_now().date() - timedelta(days=10)).strftime("%Y-%m-%d")
+
+    r1 = client.post(
+        "/api/loans",
+        json={
+            "loan_name": "PNB Gold Loan #1",
+            "account_code": "2230",
+            "principal": 100000.0,
+            "start_date": ten_days_ago,
+            "annual_rate_pct": 9.5,
+            "mode": "AUTO",
+        },
+    )
+    assert r1.status_code == 200
+
+    r2 = client.post(
+        "/api/loans",
+        json={
+            "loan_name": "KSFE Gold Loan #1",
+            "account_code": "2230",
+            "principal": 50000.0,
+            "start_date": ten_days_ago,
+            "annual_rate_pct": 10.5,
+            "mode": "AUTO",
+        },
+    )
+    assert r2.status_code == 200
+
+    loans = client.get("/api/loans").json()
+    assert len(loans) == 2
+    assert loans[0]["accrued_days"] == 10
+    assert loans[0]["accrued_interest"] == round(100000.0 * 0.095 * (10 / 365.0), 2)
+    assert loans[1]["accrued_interest"] == round(50000.0 * 0.105 * (10 / 365.0), 2)
+
+    tb = DoubleEntryEngine.get_trial_balance()
+    assert tb["is_balanced"] is True
