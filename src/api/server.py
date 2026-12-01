@@ -22,7 +22,7 @@ from pydantic import BaseModel
 from typing import Dict, Any, List, Optional
 
 from config.settings import APP_NAME, APP_CODE, SERVER_PORT, NTFY_TOPIC
-from src.db.database import init_database
+from src.db.database import init_database, IS_POSTGRES, get_connection
 from src.accounting.double_entry_engine import DoubleEntryEngine
 from src.integrations.journal_bridge import JournalBridge
 from src.integrations.mf_tracker import MutualFundsTracker
@@ -77,6 +77,10 @@ class AccountUpdateInput(BaseModel):
     sub_type: str
     description: Optional[str] = ""
 
+class BackupImportInput(BaseModel):
+    version: Optional[str] = "1.0"
+    data: Dict[str, Any]
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info(f"Starting {APP_NAME} ({APP_CODE}) on port {SERVER_PORT}...")
@@ -129,6 +133,8 @@ def get_system_status():
         "total_liabilities": bs["liabilities"]["total_liabilities"],
         "net_surplus": pnl["net_surplus"],
         "savings_rate_pct": pnl["savings_rate_pct"],
+        "storage_mode": "CLOUD_POSTGRES" if IS_POSTGRES else "LOCAL_SQLITE",
+        "is_persistent_cloud": IS_POSTGRES,
         "utc_time": get_utc_iso(),
         "ist_time": get_ist_time_str()
     }
@@ -363,4 +369,180 @@ def test_ntfy_alert():
         priority="4"
     )
     return {"status": "DELIVERED" if delivered else "FAILED"}
+
+# ==================== BACKUP EXPORT / IMPORT ====================
+
+@app.get("/api/backup/export")
+def export_backup(download: bool = False):
+    """Exports all accounts, journal vouchers, entries, mutual funds, gold, and loans as JSON."""
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT code, name, type, sub_type, balance, description FROM accounts ORDER BY code ASC;")
+        accounts = [dict(r) for r in cursor.fetchall()]
+
+        cursor.execute("SELECT voucher_id, voucher_no, voucher_date, narration, source, created_at FROM journal_vouchers ORDER BY voucher_id ASC;")
+        vouchers = [dict(r) for r in cursor.fetchall()]
+
+        cursor.execute("""
+            SELECT v.voucher_no, e.account_code, e.debit, e.credit
+            FROM journal_entries e
+            JOIN journal_vouchers v ON e.voucher_id = v.voucher_id
+            ORDER BY e.entry_id ASC;
+        """)
+        entries = [dict(r) for r in cursor.fetchall()]
+
+        cursor.execute("SELECT scheme_code, scheme_name, category, units, avg_buy_nav, latest_nav, nav_date, sip_day, last_updated FROM mutual_funds ORDER BY id ASC;")
+        mutual_funds = [dict(r) for r in cursor.fetchall()]
+
+        cursor.execute("SELECT asset_name, grams, purity, market_rate_per_gram, haircut_pct, last_updated FROM gold_holdings ORDER BY id ASC;")
+        gold_holdings = [dict(r) for r in cursor.fetchall()]
+
+        cursor.execute("SELECT loan_name, account_code, principal, start_date, annual_rate_pct, mode, manual_realized_interest, monthly_emi FROM loans ORDER BY id ASC;")
+        loans = [dict(r) for r in cursor.fetchall()]
+    finally:
+        conn.close()
+
+    payload = {
+        "version": "1.0",
+        "app_code": APP_CODE,
+        "exported_at": get_ist_time_str(),
+        "storage_mode": "CLOUD_POSTGRES" if IS_POSTGRES else "LOCAL_SQLITE",
+        "data": {
+            "accounts": accounts,
+            "journal_vouchers": vouchers,
+            "journal_entries": entries,
+            "mutual_funds": mutual_funds,
+            "gold_holdings": gold_holdings,
+            "loans": loans,
+        },
+    }
+    if download:
+        fname = f"finplus_backup_{get_ist_now().strftime('%Y%m%d_%H%M%S')}.json"
+        return JSONResponse(
+            content=payload,
+            headers={"Content-Disposition": f'attachment; filename="{fname}"'},
+        )
+    return payload
+
+@app.post("/api/backup/import")
+def import_backup(backup: BackupImportInput):
+    """Atomically restores accounts, journal vouchers/entries, mutual funds, gold, and loans from a JSON backup."""
+    data = backup.data or {}
+    accounts = data.get("accounts", [])
+    vouchers = data.get("journal_vouchers", [])
+    entries = data.get("journal_entries", [])
+    mutual_funds = data.get("mutual_funds", [])
+    gold_holdings = data.get("gold_holdings", [])
+    loans = data.get("loans", [])
+
+    if not accounts:
+        raise HTTPException(status_code=400, detail="Backup file has no accounts to restore.")
+
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        # Clear in FK-safe order
+        cursor.execute("DELETE FROM journal_entries;")
+        cursor.execute("DELETE FROM journal_vouchers;")
+        cursor.execute("DELETE FROM mutual_funds;")
+        cursor.execute("DELETE FROM gold_holdings;")
+        cursor.execute("DELETE FROM loans;")
+        cursor.execute("DELETE FROM accounts;")
+
+        for a in accounts:
+            cursor.execute(
+                "INSERT INTO accounts (code, name, type, sub_type, balance, description) VALUES (?, ?, ?, ?, ?, ?);",
+                (a["code"], a["name"], a["type"], a["sub_type"], float(a.get("balance", 0.0)), a.get("description", "")),
+            )
+
+        voucher_no_to_id: Dict[str, int] = {}
+        for v in vouchers:
+            if IS_POSTGRES:
+                cursor.execute(
+                    "INSERT INTO journal_vouchers (voucher_no, voucher_date, narration, source, created_at) VALUES (?, ?, ?, ?, ?) RETURNING voucher_id;",
+                    (v["voucher_no"], v["voucher_date"], v["narration"], v.get("source", "IMPORT"), v.get("created_at", get_utc_iso())),
+                )
+                vid = cursor.fetchone()["voucher_id"]
+            else:
+                cursor.execute(
+                    "INSERT INTO journal_vouchers (voucher_no, voucher_date, narration, source, created_at) VALUES (?, ?, ?, ?, ?);",
+                    (v["voucher_no"], v["voucher_date"], v["narration"], v.get("source", "IMPORT"), v.get("created_at", get_utc_iso())),
+                )
+                vid = cursor.lastrowid
+            voucher_no_to_id[v["voucher_no"]] = vid
+
+        for e in entries:
+            vid = voucher_no_to_id.get(e.get("voucher_no"))
+            if vid is None:
+                raise ValueError(f"Orphan journal entry referencing unknown voucher_no: {e.get('voucher_no')}")
+            cursor.execute(
+                "INSERT INTO journal_entries (voucher_id, account_code, debit, credit) VALUES (?, ?, ?, ?);",
+                (vid, e["account_code"], float(e.get("debit", 0.0)), float(e.get("credit", 0.0))),
+            )
+
+        for mf in mutual_funds:
+            cursor.execute(
+                "INSERT INTO mutual_funds (scheme_code, scheme_name, category, units, avg_buy_nav, latest_nav, nav_date, sip_day, last_updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
+                (
+                    mf["scheme_code"],
+                    mf["scheme_name"],
+                    mf.get("category", "Flexi Cap"),
+                    float(mf.get("units", 0.0)),
+                    float(mf.get("avg_buy_nav", 0.0)),
+                    float(mf.get("latest_nav", 0.0)),
+                    mf.get("nav_date", ""),
+                    int(mf.get("sip_day", 10)),
+                    mf.get("last_updated", get_utc_iso()),
+                ),
+            )
+
+        for g in gold_holdings:
+            cursor.execute(
+                "INSERT INTO gold_holdings (asset_name, grams, purity, market_rate_per_gram, haircut_pct, last_updated) VALUES (?, ?, ?, ?, ?, ?);",
+                (
+                    g.get("asset_name", "22 Karat Gold"),
+                    float(g.get("grams", 0.0)),
+                    g.get("purity", "22K"),
+                    float(g.get("market_rate_per_gram", 0.0)),
+                    float(g.get("haircut_pct", 23.0)),
+                    g.get("last_updated", get_utc_iso()),
+                ),
+            )
+
+        for l in loans:
+            cursor.execute(
+                "INSERT INTO loans (loan_name, account_code, principal, start_date, annual_rate_pct, mode, manual_realized_interest, monthly_emi) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
+                (
+                    l["loan_name"],
+                    l["account_code"],
+                    float(l.get("principal", 0.0)),
+                    l.get("start_date", ""),
+                    float(l.get("annual_rate_pct", 0.0)),
+                    l.get("mode", "AUTO"),
+                    float(l.get("manual_realized_interest", 0.0)),
+                    float(l.get("monthly_emi", 0.0)),
+                ),
+            )
+
+        conn.commit()
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception as exc:
+        conn.rollback()
+        logger.error(f"Backup import failed: {exc}")
+        raise HTTPException(status_code=400, detail=f"Import failed: {exc}")
+    finally:
+        conn.close()
+
+    return {
+        "status": "RESTORED",
+        "accounts_restored": len(accounts),
+        "vouchers_restored": len(vouchers),
+        "entries_restored": len(entries),
+        "mutual_funds_restored": len(mutual_funds),
+        "gold_restored": len(gold_holdings),
+        "loans_restored": len(loans),
+    }
 

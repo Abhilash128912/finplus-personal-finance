@@ -188,3 +188,31 @@ def test_loan_engine_uses_loan_account_code(temp_db):
 
     with pytest.raises(ValueError, match="not found"):
         LoanEngine.update_loan(9999, 1000.0, "2026-01-01", 10.0, "MANUAL", 0.0)
+
+
+def test_backup_export_and_import_roundtrip(temp_db):
+    client = TestClient(app)
+    r1 = client.post(
+        "/api/accounts",
+        json={
+            "code": "1188",
+            "name": "Backup Test Wallet",
+            "type": "ASSET",
+            "sub_type": "Current Asset",
+            "opening_balance": 5000.0,
+            "description": "Roundtrip",
+        },
+    )
+    assert r1.status_code == 200
+
+    exp = client.get("/api/backup/export")
+    assert exp.status_code == 200
+    payload = exp.json()
+    assert len(payload["data"]["accounts"]) >= 1
+    assert len(payload["data"]["journal_vouchers"]) >= 1
+
+    imp = client.post("/api/backup/import", json=payload)
+    assert imp.status_code == 200
+    assert imp.json()["status"] == "RESTORED"
+    assert imp.json()["accounts_restored"] == len(payload["data"]["accounts"])
+    assert imp.json()["vouchers_restored"] == len(payload["data"]["journal_vouchers"])

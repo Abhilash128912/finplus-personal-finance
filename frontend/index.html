@@ -110,6 +110,19 @@
         class="flex items-center gap-1 px-3 py-2 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30 font-bold text-xs hover:bg-purple-500/30 active:scale-95 transition">
         <span class="text-base leading-none">＋</span> MF Scheme
       </button>
+      <button onclick="exportBackupJson()"
+        class="flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-800 text-slate-200 border border-white/15 font-bold text-xs hover:bg-slate-700 active:scale-95 transition"
+        title="Download full JSON backup of all accounts, JVs, MFs, gold & loans">
+        ⬇ Export
+      </button>
+      <button onclick="document.getElementById('backup-import-file').click()"
+        class="flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold text-xs hover:bg-amber-500/30 active:scale-95 transition"
+        title="Restore accounts, JVs, MFs, gold & loans from JSON backup">
+        ⬆ Import
+      </button>
+      <input type="file" id="backup-import-file" accept=".json,application/json" class="hidden" onchange="importBackupJson(event)">
+      <span id="hud-storage-mode"
+        class="text-[10px] px-2.5 py-1.5 rounded-xl bg-slate-900 text-slate-400 border border-white/10 font-bold mono">Storage...</span>
     </div>
   </header>
 
@@ -1068,8 +1081,48 @@
           document.getElementById('hud-surplus').innerText = '₹' + Math.round(data.net_surplus).toLocaleString('en-IN');
         }
         document.getElementById('hud-tb-amount').innerText = data.trial_balance_balanced ? 'Balanced' : 'Discrepancy';
+        const modeEl = document.getElementById('hud-storage-mode');
+        if (modeEl) {
+          if (data.is_persistent_cloud) {
+            modeEl.innerText = '☁️ Cloud PostgreSQL';
+            modeEl.className = 'text-[10px] px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold mono';
+          } else {
+            modeEl.innerText = '💾 Local SQLite';
+            modeEl.className = 'text-[10px] px-2.5 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold mono';
+          }
+        }
       } catch (e) {
         console.error('Failed loading status HUD', e);
+      }
+    }
+
+    function exportBackupJson() {
+      window.location.href = `${API_BASE}/api/backup/export?download=1`;
+    }
+
+    async function importBackupJson(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!confirm(`Restore all accounts, JVs, mutual funds, gold, and loans from "${file.name}"? This will replace current data.`)) {
+        event.target.value = '';
+        return;
+      }
+      try {
+        const text = await file.text();
+        const payload = JSON.parse(text);
+        const res = await fetch(`${API_BASE}/api/backup/import`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+        if (!res.ok) throw new Error(result.detail || 'Import failed');
+        alert(`Restored ${result.accounts_restored} accounts and ${result.vouchers_restored} vouchers!`);
+        location.reload();
+      } catch (err) {
+        alert('Backup import error: ' + err.message);
+      } finally {
+        event.target.value = '';
       }
     }
 
