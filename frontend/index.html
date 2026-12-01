@@ -870,8 +870,16 @@
         <div class="p-3 rounded-lg bg-emerald-950/20 border border-emerald-500/30 space-y-2">
           <div class="font-bold text-emerald-400 text-[11px] uppercase">1. Debit Account (Dr)</div>
           <div class="grid grid-cols-3 gap-2">
-            <select id="v-dr-account"
-              class="col-span-2 bg-slate-900 border border-white/10 rounded p-2 text-white mono text-xs"></select>
+            <div class="col-span-2 relative">
+              <input type="text" id="v-dr-search" autocomplete="off"
+                placeholder="Type 1-2 words (e.g. rent, bank, 5120)..."
+                oninput="filterVoucherAccountSuggestions('dr', this.value)"
+                onfocus="filterVoucherAccountSuggestions('dr', this.value)"
+                class="w-full bg-slate-900 border border-white/10 rounded p-2 text-white mono text-xs outline-none focus:border-emerald-400">
+              <input type="hidden" id="v-dr-account" value="">
+              <div id="v-dr-suggestions"
+                class="hidden absolute left-0 right-0 top-full mt-1 bg-slate-900 border border-emerald-500/40 rounded-lg shadow-xl max-h-44 overflow-y-auto z-50"></div>
+            </div>
             <input type="number" id="v-dr-amount" placeholder="Amount (₹)"
               class="bg-slate-900 border border-white/10 rounded p-2 text-white mono text-xs font-bold">
           </div>
@@ -880,8 +888,16 @@
         <div class="p-3 rounded-lg bg-rose-950/20 border border-rose-500/30 space-y-2">
           <div class="font-bold text-rose-400 text-[11px] uppercase">2. Credit Account (Cr)</div>
           <div class="grid grid-cols-3 gap-2">
-            <select id="v-cr-account"
-              class="col-span-2 bg-slate-900 border border-white/10 rounded p-2 text-white mono text-xs"></select>
+            <div class="col-span-2 relative">
+              <input type="text" id="v-cr-search" autocomplete="off"
+                placeholder="Type 1-2 words (e.g. salary, hdfc, 1110)..."
+                oninput="filterVoucherAccountSuggestions('cr', this.value)"
+                onfocus="filterVoucherAccountSuggestions('cr', this.value)"
+                class="w-full bg-slate-900 border border-white/10 rounded p-2 text-white mono text-xs outline-none focus:border-rose-400">
+              <input type="hidden" id="v-cr-account" value="">
+              <div id="v-cr-suggestions"
+                class="hidden absolute left-0 right-0 top-full mt-1 bg-slate-900 border border-rose-500/40 rounded-lg shadow-xl max-h-44 overflow-y-auto z-50"></div>
+            </div>
             <input type="number" id="v-cr-amount" placeholder="Amount (₹)"
               class="bg-slate-900 border border-white/10 rounded p-2 text-white mono text-xs font-bold">
           </div>
@@ -1710,11 +1726,64 @@ Margin: ₹${data.trading_margin}`);
 
     // ==================== MODAL VOUCHER LOGIC ====================
 
+    function filterVoucherAccountSuggestions(side, rawQuery) {
+      const box = document.getElementById(`v-${side}-suggestions`);
+      const hidden = document.getElementById(`v-${side}-account`);
+      if (!box) return;
+      const q = (rawQuery || '').trim().toLowerCase();
+      if (q.length < 1) {
+        box.innerHTML = '';
+        box.classList.add('hidden');
+        return;
+      }
+      // Clear selected code if user is typing a new query
+      const selectedAcc = allAccountsCache.find(a => a.code === hidden.value);
+      if (selectedAcc && `${selectedAcc.code} - ${selectedAcc.name}`.toLowerCase() !== q) {
+        hidden.value = '';
+      }
+      const matches = allAccountsCache.filter(a =>
+        a.code.toLowerCase().includes(q) ||
+        a.name.toLowerCase().includes(q) ||
+        a.type.toLowerCase().includes(q) ||
+        (a.sub_type || '').toLowerCase().includes(q)
+      ).slice(0, 8);
+
+      if (matches.length === 0) {
+        box.innerHTML = `<div class="px-3 py-2 text-[11px] text-slate-400">No matching accounts</div>`;
+        box.classList.remove('hidden');
+        return;
+      }
+      box.innerHTML = matches.map(a => `
+        <button type="button" onclick="selectVoucherAccount('${side}', '${a.code}')"
+          class="w-full text-left px-3 py-2 hover:bg-slate-800 border-b border-white/5 flex justify-between items-center text-xs">
+          <span class="text-white mono">${a.code} - ${a.name}</span>
+          <span class="text-[10px] text-cyan-400 font-bold ml-2">${a.type}</span>
+        </button>
+      `).join('');
+      box.classList.remove('hidden');
+    }
+
+    function selectVoucherAccount(side, code) {
+      const acc = allAccountsCache.find(a => a.code === code);
+      if (!acc) return;
+      document.getElementById(`v-${side}-account`).value = acc.code;
+      document.getElementById(`v-${side}-search`).value = `${acc.code} - ${acc.name}`;
+      const box = document.getElementById(`v-${side}-suggestions`);
+      box.innerHTML = '';
+      box.classList.add('hidden');
+    }
+
     function openVoucherModal() {
       document.getElementById('v-date').value = new Date().toISOString().split('T')[0];
       document.getElementById('v-narration').value = '';
       document.getElementById('v-dr-amount').value = '';
       document.getElementById('v-cr-amount').value = '';
+      document.getElementById('v-dr-account').value = '';
+      document.getElementById('v-cr-account').value = '';
+      document.getElementById('v-dr-search').value = '';
+      document.getElementById('v-cr-search').value = '';
+      document.getElementById('v-dr-suggestions').classList.add('hidden');
+      document.getElementById('v-cr-suggestions').classList.add('hidden');
       document.getElementById('voucher-modal').classList.remove('hidden');
     }
     function closeVoucherModal() {
@@ -1729,6 +1798,7 @@ Margin: ₹${data.trading_margin}`);
       const drAmt = parseFloat(document.getElementById('v-dr-amount').value) || 0;
       const crAmt = parseFloat(document.getElementById('v-cr-amount').value) || 0;
 
+      if (!drCode || !crCode) return alert('Type 1-2 words and pick both Debit and Credit accounts from suggestions.');
       if (drAmt <= 0 || crAmt <= 0) return alert('Enter valid non-zero amounts.');
       if (Math.abs(drAmt - crAmt) > 0.01) return alert(`Double-entry violation! Debit (₹${drAmt}) must equal Credit (₹${crAmt}).`);
 
