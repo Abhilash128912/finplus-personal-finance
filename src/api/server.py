@@ -33,6 +33,8 @@ from src.integrations.gold_engine import GoldEngine, fetch_live_kerala_gold_rate
 from src.integrations.loan_engine import LoanEngine
 from src.notifications.finance_ntfy import FinanceNTFYDispatcher
 from src.utils.time_and_logger import setup_logger, get_utc_iso, get_ist_now, get_ist_time_str
+from src.api.broker_routes import router as broker_router
+from src.broker.token_keeper import token_keeper
 
 logger = setup_logger("App05Server")
 
@@ -162,7 +164,9 @@ async def lifespan(app: FastAPI):
     logger.info(f"Starting {APP_NAME} ({APP_CODE}) on port {SERVER_PORT}...")
     await asyncio.to_thread(init_database)
     threading.Thread(target=_run_auto_market_sync, kwargs={"force": True}, daemon=True).start()
+    await asyncio.to_thread(token_keeper.start)
     yield
+    token_keeper.stop()
     logger.info(f"Shutting down {APP_NAME}...")
 
 app = FastAPI(title=APP_NAME, lifespan=lifespan)
@@ -177,6 +181,7 @@ app.add_middleware(
 
 FRONTEND_DIR = BASE_DIR / "frontend"
 FRONTEND_DIR.mkdir(parents=True, exist_ok=True)
+app.include_router(broker_router)
 app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 
 @app.api_route("/", methods=["GET", "HEAD"])

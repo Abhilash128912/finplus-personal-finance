@@ -11,4 +11,15 @@ services:
         value: 10000
       - key: APP_ENV
         value: production
-
+      - key: INDMONEY_AUTH_ROLE   # set to 'master' only when stage 2 switches the scanner off
+        sync: false
+      - key: INDMONEY_CLIENT_ID
+        sync: false
+      - key: INDMONEY_TOTP_SECRET
+        sync: false
+      - key: INDMONEY_MPIN
+        sync: false
+      - key: ADMIN_TOKEN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
