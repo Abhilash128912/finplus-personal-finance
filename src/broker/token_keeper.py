@@ -33,6 +33,7 @@ PROVIDER = "INDMONEY"
 REFRESH_BUFFER_SECONDS = 30 * 60   # renew when less than 30 minutes of life remain
 CHECK_INTERVAL_SECONDS = 5 * 60    # background check every 5 minutes
 RETRY_AFTER_FAILURE_SECONDS = 2 * 60
+RATE_LIMIT_BACKOFF_SECONDS = [10 * 60, 20 * 60, 30 * 60]  # broker/Cloudflare login block: back off, never hammer
 
 
 def _now_ist_iso() -> str:
@@ -114,6 +115,8 @@ class TokenKeeper:
         self._thread: Optional[threading.Thread] = None
         self.last_error: Optional[str] = None
         self.last_attempt_ist: Optional[str] = None
+        self.rate_limit_hits = 0
+        self.next_try_ist: Optional[str] = None
 
     def _get_client(self):
         """Builds the INDmoney client lazily (master role, no peer broadcast, no .env rewrite)."""
@@ -139,7 +142,11 @@ class TokenKeeper:
 
             self.last_attempt_ist = _now_ist_iso()
             client = self._get_client()
-            new_token = client.generate_fresh_token(persist_to_env=False)
+            # One attempt only (no automatic second try): repeated logins make the broker block us.
+            wait = client.get_cooldown_remaining()
+            if wait > 0:
+                time.sleep(wait + 1)
+            new_token = client._execute_token_request(persist_to_env=False)
             exp_dt = client.get_token_expiration(new_token)
             save_token(new_token, exp_dt.isoformat(timespec="seconds") if exp_dt else None)
             self.last_error = None
@@ -152,9 +159,18 @@ class TokenKeeper:
             try:
                 self.refresh_if_needed()
             except Exception as exc:  # broker/network failure must never stop the finance app
-                self.last_error = f"{type(exc).__name__}: {str(exc)[:200]}"
-                logger.warning("Token renewal failed: %s", self.last_error)
-                wait = RETRY_AFTER_FAILURE_SECONDS
+                text = str(exc)
+                if "429" in text or "RateLimit" in type(exc).__name__:
+                    self.last_error = f"{type(exc).__name__}: broker temporarily blocking logins (429)"
+                    wait = RATE_LIMIT_BACKOFF_SECONDS[min(self.rate_limit_hits, len(RATE_LIMIT_BACKOFF_SECONDS) - 1)]
+                    self.rate_limit_hits += 1
+                else:
+                    self.last_error = f"{type(exc).__name__}: {text[:200]}"
+                    wait = RETRY_AFTER_FAILURE_SECONDS
+                logger.warning("Token renewal failed: %s. Next try in %d min.", self.last_error, wait // 60)
+            else:
+                self.rate_limit_hits = 0
+            self.next_try_ist = (datetime.datetime.now(tz=IST) + datetime.timedelta(seconds=wait)).isoformat(timespec="seconds")
             self._stop.wait(wait)
 
     def start(self) -> None:
@@ -189,6 +205,7 @@ class TokenKeeper:
             "last_refreshed_ist": record["refreshed_at_ist"] if record else None,
             "last_attempt_ist": self.last_attempt_ist,
             "last_error": self.last_error,
+            "next_try_ist": self.next_try_ist if is_keeper_enabled() else None,
             "as_of_ist": _now_ist_iso(),
         }
 

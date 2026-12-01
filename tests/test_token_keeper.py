@@ -88,7 +88,10 @@ def test_keeper_renews_and_never_logs_token(temp_db, monkeypatch, caplog):
     monkeypatch.setenv("INDMONEY_AUTH_ROLE", "master")
 
     class FakeClient:
-        def generate_fresh_token(self, persist_to_env=True):
+        def get_cooldown_remaining(self):
+            return 0.0
+
+        def _execute_token_request(self, persist_to_env=True):
             return FAKE_TOKEN
 
         def get_token_expiration(self, token):
@@ -103,3 +106,28 @@ def test_keeper_renews_and_never_logs_token(temp_db, monkeypatch, caplog):
     assert FAKE_TOKEN not in caplog.text
     # second call: still valid, no new login
     assert keeper.refresh_if_needed()["refreshed"] is False
+
+
+def test_rate_limit_backs_off_instead_of_hammering(temp_db, monkeypatch):
+    monkeypatch.setenv("INDMONEY_AUTH_ROLE", "master")
+    keeper = tk.TokenKeeper()
+    calls = []
+
+    def boom():
+        calls.append(1)
+        raise RuntimeError("Broker rate limit hit (429): Just a moment")
+
+    monkeypatch.setattr(keeper, "refresh_if_needed", boom)
+    waits = []
+
+    class FakeStop:
+        def is_set(self):
+            return len(waits) >= 3
+
+        def wait(self, secs):
+            waits.append(secs)
+
+    keeper._stop = FakeStop()
+    keeper._loop()
+    assert waits == [600, 1200, 1800]
+    assert "429" in keeper.status()["last_error"]
