@@ -182,7 +182,12 @@ class MutualFundsTracker:
         conn = get_connection()
         try:
             cursor = conn.cursor()
+            cursor.execute("SELECT balance FROM accounts WHERE code = '1210';")
+            old_row = cursor.fetchone()
+            old_val = float(old_row[0]) if old_row else 0.0
+            delta = round(tot_val - old_val, 2)
             cursor.execute("UPDATE accounts SET balance = ? WHERE code = '1210';", (tot_val,))
+            cursor.execute("UPDATE accounts SET balance = balance + ? WHERE code = '3100';", (delta,))
             conn.commit()
         except Exception:
             conn.rollback()
