@@ -22,6 +22,8 @@ import threading
 import time
 from typing import Any, Dict, Optional
 
+import requests
+
 from config.settings import BASE_DIR
 from src.db.database import get_connection
 from src.utils.time_and_logger import setup_logger
@@ -33,6 +35,7 @@ PROVIDER = "INDMONEY"
 REFRESH_BUFFER_SECONDS = 30 * 60   # renew when less than 30 minutes of life remain
 CHECK_INTERVAL_SECONDS = 5 * 60    # background check every 5 minutes
 RETRY_AFTER_FAILURE_SECONDS = 2 * 60
+BROKER_CHECK_URL = "https://api.indstocks.com/market/quotes/ltp?scrip-codes=NSE_3045"
 RATE_LIMIT_BACKOFF_SECONDS = [10 * 60, 20 * 60, 30 * 60]  # broker/Cloudflare login block: back off, never hammer
 
 
@@ -105,6 +108,18 @@ def seconds_left(expires_at_ist: Optional[str]) -> float:
     return max(0.0, (exp - datetime.datetime.now(tz=IST)).total_seconds())
 
 
+def broker_rejects_token(token: str) -> bool:
+    """True only when INDstocks explicitly says the token is invalid/revoked (HTTP 401/403 JSON).
+    Network errors or Cloudflare pages return False (unknown), so we never re-login on a guess."""
+    try:
+        resp = requests.get(BROKER_CHECK_URL, headers={"Authorization": token, "Accept": "application/json"}, timeout=10)
+    except requests.RequestException:
+        return False
+    if resp.status_code in (401, 403) and "Just a moment" not in (resp.text or ""):
+        return True
+    return False
+
+
 class TokenKeeper:
     """Keeps one valid INDmoney token alive and stores it in the database."""
 
@@ -136,7 +151,9 @@ class TokenKeeper:
         with self._lock:
             record = load_token()
             if record and seconds_left(record["expires_at_ist"]) > REFRESH_BUFFER_SECONDS:
-                return {"refreshed": False, "reason": "token still valid"}
+                if not (is_keeper_enabled() and broker_rejects_token(record["token"])):
+                    return {"refreshed": False, "reason": "token still valid"}
+                logger.warning("Broker says the stored token was revoked (another login somewhere). Renewing.")
             if not is_keeper_enabled():
                 return {"refreshed": False, "reason": "this copy is not the token keeper"}
 
