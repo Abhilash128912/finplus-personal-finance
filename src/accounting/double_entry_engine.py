@@ -403,3 +403,66 @@ class DoubleEntryEngine:
 
 def String_pad(num: int) -> str:
     return str(num).zfill(3)
+
+
+def get_period_statement(period_start: Optional[str] = None, today: Optional[str] = None) -> Dict[str, Any]:
+    """Month-to-date income statement (the 'period'), from dated vouchers, plus loan interest that
+    accrued in the period (posted straight to the liability, so it never reached an expense account).
+
+    Opening-balance vouchers are excluded (they are not income or spending)."""
+    import datetime as _dt
+    now = get_ist_now()
+    today = today or now.strftime("%Y-%m-%d")
+    period_start = period_start or now.strftime("%Y-%m-01")
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT a.type AS type, a.code AS code, a.name AS name,
+                   COALESCE(SUM(e.debit), 0) AS dr, COALESCE(SUM(e.credit), 0) AS cr
+            FROM journal_entries e
+            JOIN journal_vouchers v ON v.voucher_id = e.voucher_id
+            JOIN accounts a ON a.code = e.account_code
+            WHERE v.voucher_date >= ? AND v.voucher_date <= ?
+              AND a.type IN ('INCOME', 'REVENUE', 'EXPENSE')
+              AND COALESCE(v.source, '') <> 'OPENING_BALANCE'
+            GROUP BY a.type, a.code, a.name
+            """,
+            (period_start, today),
+        )
+        rows = cursor.fetchall()
+        cursor.execute("SELECT principal, start_date, annual_rate_pct, mode FROM loans;")
+        loans = cursor.fetchall()
+    finally:
+        conn.close()
+
+    income = round(sum(float(r["cr"]) - float(r["dr"]) for r in rows if r["type"] in ("INCOME", "REVENUE")), 2)
+    expenses = round(sum(float(r["dr"]) - float(r["cr"]) for r in rows if r["type"] == "EXPENSE"), 2)
+
+    # Loan interest accrued inside the period (AUTO loans: simple daily interest)
+    p_start = _dt.datetime.strptime(period_start, "%Y-%m-%d").date()
+    p_end = _dt.datetime.strptime(today, "%Y-%m-%d").date()
+    interest = 0.0
+    for ln in loans:
+        if (ln["mode"] or "AUTO") != "AUTO":
+            continue
+        try:
+            s = _dt.datetime.strptime(ln["start_date"], "%Y-%m-%d").date()
+        except (TypeError, ValueError):
+            continue
+        days = (p_end - max(s, p_start)).days + 1
+        if days > 0:
+            interest += float(ln["principal"]) * float(ln["annual_rate_pct"]) / 100.0 * days / 365.0
+    interest = round(interest, 2)
+
+    surplus = round(income - expenses - interest, 2)
+    return {
+        "period_start": period_start,
+        "period_end": today,
+        "income": income,
+        "expenses": expenses,
+        "loan_interest_accrued": interest,
+        "net_period_surplus": surplus,
+        "savings_rate_pct": round(surplus / income * 100.0, 2) if income > 0 else 0.0,
+    }

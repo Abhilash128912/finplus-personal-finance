@@ -26,7 +26,7 @@ from typing import Dict, Any, List, Optional
 
 from config.settings import APP_NAME, APP_CODE, SERVER_PORT, NTFY_TOPIC
 from src.db.database import init_database, IS_POSTGRES, POSTGRES_ERROR, get_connection
-from src.accounting.double_entry_engine import DoubleEntryEngine
+from src.accounting.double_entry_engine import DoubleEntryEngine, get_period_statement
 from src.integrations.journal_bridge import JournalBridge
 from src.integrations.mf_tracker import MutualFundsTracker
 from src.integrations.gold_engine import GoldEngine, fetch_live_kerala_gold_rates
@@ -111,7 +111,7 @@ class BackupImportInput(BaseModel):
 
 _AUTO_SYNC_LOCK = threading.Lock()
 _LAST_AUTO_SYNC_TS = 0.0
-_AUTO_SYNC_INTERVAL_SEC = 4 * 3600  # 4 hours
+_AUTO_SYNC_INTERVAL_SEC = 3600  # hourly: MF NAVs, SIPs, Kerala gold rate (it changes once or twice a day)
 
 
 def _run_auto_market_sync(force: bool = False):
@@ -195,6 +195,25 @@ def serve_dashboard():
 def health_check():
     return {"status": "ok", "app": APP_NAME, "app_code": APP_CODE, "port": SERVER_PORT}
 
+def _net_worth_change(current: float) -> Dict[str, Any]:
+    """Net worth change vs the previous day's snapshot and vs the first snapshot of this month."""
+    today = get_ist_now().strftime("%Y-%m-%d")
+    month = today[:7] + "-01"
+    conn = get_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("SELECT net_worth FROM net_worth_snapshots WHERE snapshot_date < ? ORDER BY snapshot_date DESC LIMIT 1;", (today,))
+        prev = cur.fetchone()
+        cur.execute("SELECT net_worth FROM net_worth_snapshots WHERE snapshot_date >= ? ORDER BY snapshot_date ASC LIMIT 1;", (month,))
+        first = cur.fetchone()
+    finally:
+        conn.close()
+    return {
+        "since_yesterday": round(current - float(prev["net_worth"]), 2) if prev else None,
+        "since_month_start": round(current - float(first["net_worth"]), 2) if first else None,
+    }
+
+
 def _record_daily_snapshot(bs: Dict[str, Any]):
     """Upserts today's IST Net Worth & portfolio snapshot into net_worth_snapshots."""
     snap_date = get_ist_now().strftime("%Y-%m-%d")
@@ -245,6 +264,7 @@ def get_system_status():
     tb = DoubleEntryEngine.get_trial_balance()
     bs = DoubleEntryEngine.get_balance_sheet()
     pnl = DoubleEntryEngine.get_income_statement()
+    period = get_period_statement()
     _record_daily_snapshot(bs)
     return {
         "app_name": APP_NAME,
@@ -254,8 +274,12 @@ def get_system_status():
         "net_worth": bs["net_worth"],
         "total_assets": bs["assets"]["total_assets"],
         "total_liabilities": bs["liabilities"]["total_liabilities"],
-        "net_surplus": pnl["net_surplus"],
-        "savings_rate_pct": pnl["savings_rate_pct"],
+        # "Net period surplus" = this month: income - expenses - loan interest accrued this month
+        "net_surplus": period["net_period_surplus"],
+        "savings_rate_pct": period["savings_rate_pct"],
+        "period": period,
+        "net_surplus_all_time": pnl["net_surplus"],
+        "net_worth_change": _net_worth_change(bs["net_worth"]),
         "storage_mode": "CLOUD_POSTGRES" if IS_POSTGRES else "LOCAL_SQLITE",
         "is_persistent_cloud": IS_POSTGRES,
         "postgres_error": POSTGRES_ERROR,
