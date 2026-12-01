@@ -72,8 +72,9 @@ class GoldEngine:
         live = fetch_live_kerala_gold_rates()
 
         if not row:
-            grams = 80.0
-            rate = live["rate_22k"] if live else 13256.0
+            # No holding recorded: show zero, never an assumed quantity or an old hardcoded rate
+            grams = 0.0
+            rate = live["rate_22k"] if live else 0.0
             haircut_pct = 23.0
         else:
             grams = float(row["grams"])

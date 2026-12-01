@@ -138,15 +138,15 @@ class INDMoneyAuthClient:
         if peer_urls is not None:
             self.peer_urls = peer_urls
         else:
-            default_peer = "https://finplus-index-breadth.onrender.com/api/admin/set-token" if is_render else "http://127.0.0.1:8000/api/admin/set-token"
+            default_peer = None  # peer push retired
             peer_env = os.getenv("TOKEN_PEER_URLS") or os.getenv("APP1_URL")
             if peer_env:
                 raw_peers = [p.strip() for p in peer_env.split(",") if p.strip()]
                 self.peer_urls = [p if p.endswith("/api/admin/set-token") else f"{p.rstrip('/')}/api/admin/set-token" for p in raw_peers]
             else:
-                self.peer_urls = [default_peer]
+                self.peer_urls = []
 
-        self.admin_token = os.getenv("ADMIN_TOKEN") or "finplus-admin-secret-2026"
+        self.admin_token = os.getenv("ADMIN_TOKEN", "").strip()
 
         self._last_token_request_time: float = 0.0
         self.token_generated_at: float = 0.0

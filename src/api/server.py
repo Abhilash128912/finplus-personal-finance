@@ -448,8 +448,9 @@ def update_mutual_fund_sip(scheme_code: str, sip: SipConfigInput):
         raise HTTPException(status_code=404, detail=str(ve))
 
 @app.post("/api/mutual-funds/process-sips")
-def process_due_sips():
-    """Processes any monthly SIP installments due up to today."""
+def process_due_sips(request: Request):
+    """Processes any monthly SIP installments due up to today (admin)."""
+    _require_admin(request)
     return MutualFundsTracker.process_due_sips()
 
 @app.post("/api/mutual-funds/sync")
@@ -611,21 +612,20 @@ def get_daily_cash_meter():
 
 # ==================== TRADING JOURNAL BRIDGE & ALERTS ====================
 
-@app.post("/api/journal-bridge/sync")
-def sync_trading_journal():
-    """Reconciles actual REAL trades from App #4 journal.db into App #5 accounts 1140 & 4210."""
-    return JournalBridge.sync_real_trading_results()
+def _require_admin(request: Request) -> None:
+    """Admin-only actions (not used by the phone app): Bearer ADMIN_TOKEN."""
+    import hmac
+    key = os.getenv("ADMIN_TOKEN", "").strip()
+    sent = request.headers.get("Authorization", "").removeprefix("Bearer ").strip()
+    if not key or not hmac.compare_digest(sent.encode(), key.encode()):
+        raise HTTPException(status_code=401, detail="ADMIN_TOKEN required")
 
-@app.post("/api/alerts/test")
-def test_ntfy_alert():
-    """Dispatches a test push notification to the user's phone."""
-    delivered = FinanceNTFYDispatcher.send_notification(
-        title="📈 FinPlus MF Daily Briefing",
-        message="Portfolio: ₹18.20L (+0.47% today). Parag Parikh NAV: ₹93.988. Next SIP: Quant Mid Cap ₹5,000 on 15-Nov.",
-        category="TEST_ALERT",
-        priority="4"
-    )
-    return {"status": "DELIVERED" if delivered else "FAILED"}
+
+@app.post("/api/journal-bridge/sync")
+def sync_trading_journal(request: Request):
+    """Reconciles actual REAL trades from App #4 journal.db into App #5 accounts 1140 & 4210 (admin)."""
+    _require_admin(request)
+    return JournalBridge.sync_real_trading_results()
 
 # ==================== BACKUP EXPORT / IMPORT ====================
 
