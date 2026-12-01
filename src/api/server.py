@@ -6,6 +6,8 @@ Port: 8004
 
 import os
 import sys
+import threading
+import time
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -26,7 +28,7 @@ from src.db.database import init_database, IS_POSTGRES, POSTGRES_ERROR, get_conn
 from src.accounting.double_entry_engine import DoubleEntryEngine
 from src.integrations.journal_bridge import JournalBridge
 from src.integrations.mf_tracker import MutualFundsTracker
-from src.integrations.gold_engine import GoldEngine
+from src.integrations.gold_engine import GoldEngine, fetch_live_kerala_gold_rates
 from src.integrations.loan_engine import LoanEngine
 from src.notifications.finance_ntfy import FinanceNTFYDispatcher
 from src.utils.time_and_logger import setup_logger, get_utc_iso, get_ist_now, get_ist_time_str
@@ -81,6 +83,48 @@ class BackupImportInput(BaseModel):
     version: Optional[str] = "1.0"
     data: Dict[str, Any]
 
+_AUTO_SYNC_LOCK = threading.Lock()
+_LAST_AUTO_SYNC_TS = 0.0
+_AUTO_SYNC_INTERVAL_SEC = 4 * 3600  # 4 hours
+
+
+def _run_auto_market_sync(force: bool = False):
+    """Automatically refreshes AMFI Mutual Fund NAVs and live 22K Gold rates in the background."""
+    global _LAST_AUTO_SYNC_TS
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        return
+    now = time.time()
+    if not force and (now - _LAST_AUTO_SYNC_TS) < _AUTO_SYNC_INTERVAL_SEC:
+        return
+    if not _AUTO_SYNC_LOCK.acquire(blocking=False):
+        return
+    try:
+        if not force and (time.time() - _LAST_AUTO_SYNC_TS) < _AUTO_SYNC_INTERVAL_SEC:
+            return
+        _LAST_AUTO_SYNC_TS = time.time()
+        try:
+            MutualFundsTracker.sync_all_amfi_navs()
+        except Exception as exc:
+            logger.warning(f"Auto MF NAV sync skipped: {exc}")
+        try:
+            live = fetch_live_kerala_gold_rates()
+            if live:
+                gold = GoldEngine.get_gold_valuation()
+                if gold["grams"] > 0 and abs(gold["market_rate_per_gram"] - live["rate_22k"]) >= 1.0:
+                    GoldEngine.update_gold_holding(gold["grams"], live["rate_22k"])
+        except Exception as exc:
+            logger.warning(f"Auto gold rate sync skipped: {exc}")
+    finally:
+        _AUTO_SYNC_LOCK.release()
+
+
+def _trigger_auto_sync_if_due():
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        return
+    if (time.time() - _LAST_AUTO_SYNC_TS) >= _AUTO_SYNC_INTERVAL_SEC:
+        threading.Thread(target=_run_auto_market_sync, daemon=True).start()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info(f"Starting {APP_NAME} ({APP_CODE}) on port {SERVER_PORT}...")
@@ -90,6 +134,7 @@ async def lifespan(app: FastAPI):
         await asyncio.to_thread(JournalBridge.sync_real_trading_results)
     except Exception as e:
         logger.warning(f"Could not auto-sync trading journal: {e}")
+    threading.Thread(target=_run_auto_market_sync, kwargs={"force": True}, daemon=True).start()
     yield
     logger.info(f"Shutting down {APP_NAME}...")
 
@@ -120,6 +165,7 @@ def health_check():
 
 @app.get("/api/status")
 def get_system_status():
+    _trigger_auto_sync_if_due()
     tb = DoubleEntryEngine.get_trial_balance()
     bs = DoubleEntryEngine.get_balance_sheet()
     pnl = DoubleEntryEngine.get_income_statement()
