@@ -151,11 +151,6 @@ def _trigger_auto_sync_if_due():
 async def lifespan(app: FastAPI):
     logger.info(f"Starting {APP_NAME} ({APP_CODE}) on port {SERVER_PORT}...")
     await asyncio.to_thread(init_database)
-    # Trigger initial sync from App #4 journal.db (REAL trades only)
-    try:
-        await asyncio.to_thread(JournalBridge.sync_real_trading_results)
-    except Exception as e:
-        logger.warning(f"Could not auto-sync trading journal: {e}")
     threading.Thread(target=_run_auto_market_sync, kwargs={"force": True}, daemon=True).start()
     yield
     logger.info(f"Shutting down {APP_NAME}...")
