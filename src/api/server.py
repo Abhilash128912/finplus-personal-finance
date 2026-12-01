@@ -22,7 +22,7 @@ from pydantic import BaseModel
 from typing import Dict, Any, List, Optional
 
 from config.settings import APP_NAME, APP_CODE, SERVER_PORT, NTFY_TOPIC
-from src.db.database import init_database, IS_POSTGRES, get_connection
+from src.db.database import init_database, IS_POSTGRES, POSTGRES_ERROR, get_connection
 from src.accounting.double_entry_engine import DoubleEntryEngine
 from src.integrations.journal_bridge import JournalBridge
 from src.integrations.mf_tracker import MutualFundsTracker
@@ -135,6 +135,7 @@ def get_system_status():
         "savings_rate_pct": pnl["savings_rate_pct"],
         "storage_mode": "CLOUD_POSTGRES" if IS_POSTGRES else "LOCAL_SQLITE",
         "is_persistent_cloud": IS_POSTGRES,
+        "postgres_error": POSTGRES_ERROR,
         "utc_time": get_utc_iso(),
         "ist_time": get_ist_time_str()
     }

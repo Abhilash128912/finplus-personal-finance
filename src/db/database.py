@@ -14,11 +14,20 @@ from src.utils.time_and_logger import setup_logger, get_utc_iso
 logger = setup_logger("FinanceDatabase")
 
 IS_POSTGRES = bool(DATABASE_URL and (DATABASE_URL.startswith("postgres://") or DATABASE_URL.startswith("postgresql://")))
+POSTGRES_ERROR: Optional[str] = None
 
 if IS_POSTGRES:
-    import psycopg2
-    from psycopg2.extras import RealDictCursor
-    logger.info("Database Mode: CLOUD POSTGRESQL (Supabase / Render)")
+    try:
+        import psycopg2
+        from psycopg2.extras import RealDictCursor
+        _pg_url = DATABASE_URL.replace("postgres://", "postgresql://", 1) if DATABASE_URL.startswith("postgres://") else DATABASE_URL
+        _test_conn = psycopg2.connect(_pg_url, connect_timeout=5)
+        _test_conn.close()
+        logger.info("Database Mode: CLOUD POSTGRESQL (Supabase / Render)")
+    except Exception as _pg_exc:
+        POSTGRES_ERROR = str(_pg_exc).strip()
+        IS_POSTGRES = False
+        logger.warning(f"PostgreSQL unreachable ({POSTGRES_ERROR}); falling back to LOCAL SQLITE.")
 else:
     logger.info("Database Mode: LOCAL SQLITE")
 
@@ -28,7 +37,7 @@ def get_raw_connection():
         pg_url = DATABASE_URL
         if pg_url.startswith("postgres://"):
             pg_url = pg_url.replace("postgres://", "postgresql://", 1)
-        conn = psycopg2.connect(pg_url, cursor_factory=RealDictCursor)
+        conn = psycopg2.connect(pg_url, cursor_factory=RealDictCursor, connect_timeout=10)
         conn.autocommit = False
         return conn
     else:
