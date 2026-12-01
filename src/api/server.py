@@ -4,6 +4,7 @@ App #5
 Port: 8004
 """
 
+import calendar
 import os
 import sys
 import threading
@@ -558,6 +559,50 @@ def get_net_worth_snapshots(limit: int = 30):
         return [dict(r) for r in cursor.fetchall()]
     finally:
         conn.close()
+
+@app.get("/api/cash-meter")
+def get_daily_cash_meter():
+    """Computes liquid Cash+Bank daily spend allowance, today's total spend, and tomorrow's carryover meter."""
+    now_ist = get_ist_now()
+    today_str = now_ist.strftime("%Y-%m-%d")
+    days_in_month = calendar.monthrange(now_ist.year, now_ist.month)[1]
+    days_remaining = max(1, days_in_month - now_ist.day + 1)
+
+    conn = get_connection()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT COALESCE(SUM(balance), 0.0) AS liquid FROM accounts WHERE code IN ('1110', '1120');")
+        row = cursor.fetchone()
+        current_liquid = round(float(row["liquid"] if row else 0.0), 2)
+
+        # Total expenses paid today (sum of debits to EXPENSE accounts today)
+        cursor.execute("""
+            SELECT COALESCE(SUM(e.debit), 0.0) AS spent_today
+            FROM journal_entries e
+            JOIN journal_vouchers v ON e.voucher_id = v.voucher_id
+            JOIN accounts a ON e.account_code = a.code
+            WHERE v.voucher_date = ? AND a.type = 'EXPENSE';
+        """, (today_str,))
+        s_row = cursor.fetchone()
+        today_spent = round(float(s_row["spent_today"] if s_row else 0.0), 2)
+    finally:
+        conn.close()
+
+    liquid_start_of_today = round(current_liquid + today_spent, 2)
+    today_allowance = round(liquid_start_of_today / days_remaining, 2)
+    today_remaining = round(today_allowance - today_spent, 2)
+    tomorrow_meter = round(today_allowance + today_remaining, 2)
+
+    return {
+        "date": today_str,
+        "days_in_month": days_in_month,
+        "days_remaining": days_remaining,
+        "liquid_balance": current_liquid,
+        "today_spent": today_spent,
+        "today_allowance": today_allowance,
+        "today_remaining": today_remaining,
+        "tomorrow_meter": tomorrow_meter,
+    }
 
 # ==================== TRADING JOURNAL BRIDGE & ALERTS ====================
 

@@ -176,14 +176,36 @@
     </div>
   </section>
 
-  <!-- NET WORTH & GOLD LTV SAFETY SUMMARY STRIP -->
-  <section class="grid grid-cols-1 md:grid-cols-2 gap-3">
+  <!-- NET WORTH, CASH METER & GOLD LTV SUMMARY STRIP -->
+  <section class="grid grid-cols-1 md:grid-cols-3 gap-3">
     <div class="glass-card p-3.5 border-cyan-500/20">
       <div class="flex justify-between items-center mb-2">
         <span class="text-[11px] font-bold text-white uppercase tracking-wider">📈 Net Worth History</span>
         <span class="text-[10px] text-slate-400 mono" id="nw-snap-count">Loading...</span>
       </div>
       <div id="nw-trend-chart" class="h-16 flex items-end gap-1.5 px-1"></div>
+    </div>
+
+    <div class="glass-card p-3.5 border-emerald-500/25">
+      <div class="flex justify-between items-center mb-1.5">
+        <span class="text-[11px] font-bold text-white uppercase tracking-wider">💵 Daily Cash &amp; Spend Meter</span>
+        <span id="cm-days-left" class="text-[10px] text-slate-400 mono">-- days left</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2 text-center mono">
+        <div class="p-1.5 rounded bg-slate-900/80">
+          <div class="text-[9px] text-slate-400 uppercase">Today Limit</div>
+          <div id="cm-today-allow" class="text-xs font-bold text-cyan-300">₹0</div>
+        </div>
+        <div class="p-1.5 rounded bg-slate-900/80">
+          <div class="text-[9px] text-slate-400 uppercase">Spent Today</div>
+          <div id="cm-today-spent" class="text-xs font-bold text-rose-400">₹0</div>
+        </div>
+        <div class="p-1.5 rounded bg-slate-900/80">
+          <div class="text-[9px] text-slate-400 uppercase">Tomorrow</div>
+          <div id="cm-tomorrow" class="text-xs font-bold text-emerald-400">₹0</div>
+        </div>
+      </div>
+      <div class="text-[10px] text-slate-400 mono mt-1.5" id="cm-liquid-sub">Liquid (Cash+Bank): ₹0</div>
     </div>
 
     <div class="glass-card p-3.5 border-amber-500/25">
@@ -1156,10 +1178,21 @@
 
     async function loadSnapshotsAndLtv() {
       try {
-        const [sRes, lRes] = await Promise.all([
+        const [sRes, lRes, cRes] = await Promise.all([
           fetch(`${API_BASE}/api/snapshots`),
-          fetch(`${API_BASE}/api/gold-ltv`)
+          fetch(`${API_BASE}/api/gold-ltv`),
+          fetch(`${API_BASE}/api/cash-meter`)
         ]);
+        if (cRes.ok) {
+          const cm = await cRes.json();
+          document.getElementById('cm-days-left').innerText = `${cm.days_remaining}d left`;
+          document.getElementById('cm-today-allow').innerText = `₹${cm.today_allowance.toLocaleString('en-IN')}`;
+          document.getElementById('cm-today-spent').innerText = `₹${cm.today_spent.toLocaleString('en-IN')}`;
+          const tmEl = document.getElementById('cm-tomorrow');
+          tmEl.innerText = `₹${cm.tomorrow_meter.toLocaleString('en-IN')}`;
+          tmEl.className = cm.tomorrow_meter >= cm.today_allowance ? 'text-xs font-bold text-emerald-400' : 'text-xs font-bold text-amber-300';
+          document.getElementById('cm-liquid-sub').innerText = `Liquid (Cash+Bank): ₹${cm.liquid_balance.toLocaleString('en-IN')}`;
+        }
         if (sRes.ok) {
           const snaps = await sRes.json();
           document.getElementById('nw-snap-count').innerText = `${snaps.length} day(s)`;

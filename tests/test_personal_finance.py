@@ -328,3 +328,40 @@ def test_ltv_snapshots_pay_loan_and_redeem_mf(temp_db):
     red = client.post("/api/mutual-funds/149185/redeem", json={"units": 40.0, "bank_account_code": "1110"})
     assert red.status_code == 200
     assert red.json()["proceeds"] == 1000.0
+
+
+def test_daily_cash_meter_carryover(temp_db):
+    import calendar
+    from src.utils.time_and_logger import get_ist_now
+
+    client = TestClient(app)
+    now_ist = get_ist_now()
+    days_rem = max(1, calendar.monthrange(now_ist.year, now_ist.month)[1] - now_ist.day + 1)
+    start_liquid = 20.0 * days_rem
+    today_str = now_ist.strftime("%Y-%m-%d")
+
+    # Seed Cash+Bank = 20 * days_rem
+    conn = db_mod.get_connection()
+    try:
+        conn.execute("UPDATE accounts SET balance = ? WHERE code = '1110';", (start_liquid,))
+        conn.commit()
+    finally:
+        conn.close()
+
+    # Spend 25 today -> tomorrow meter should be 15
+    r1 = client.post(
+        "/api/journal/vouchers",
+        json={
+            "voucher_date": today_str,
+            "narration": "Snacks",
+            "entries": [
+                {"account_code": "5120", "debit": 25.0, "credit": 0.0},
+                {"account_code": "1110", "debit": 0.0, "credit": 25.0},
+            ],
+        },
+    )
+    assert r1.status_code == 200
+    cm = client.get("/api/cash-meter").json()
+    assert cm["today_allowance"] == 20.0
+    assert cm["today_spent"] == 25.0
+    assert cm["tomorrow_meter"] == 15.0
