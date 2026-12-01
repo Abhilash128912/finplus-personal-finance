@@ -16,6 +16,9 @@ from __future__ import annotations
 
 import hmac
 import os
+import time
+
+import requests
 from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException, Request
@@ -62,3 +65,38 @@ def share_broker_token(request: Request) -> Dict[str, Any]:
         "source": "finplus-personal-finance",
         "as_of_ist": _now_ist_iso(),
     }
+
+
+_SELF_TEST_CACHE: Dict[str, Any] = {"at": 0.0, "result": None}
+
+
+@router.get("/api/broker/self-test")
+def broker_self_test() -> Dict[str, Any]:
+    """Calls one INDstocks LTP from THIS server with the stored token. Returns status only, never the token.
+    Cached 60 s so it can never hammer the broker."""
+    now = time.time()
+    if _SELF_TEST_CACHE["result"] and now - _SELF_TEST_CACHE["at"] < 60:
+        return _SELF_TEST_CACHE["result"]
+    record = load_token()
+    if not record:
+        result: Dict[str, Any] = {"ok": False, "reason": "NO DATA: no token stored yet"}
+    else:
+        try:
+            resp = requests.get(
+                "https://api.indstocks.com/market/quotes/ltp?scrip-codes=NSE_3045",
+                headers={"Authorization": record["token"], "Accept": "application/json"},
+                timeout=10,
+            )
+            body = resp.text or ""
+            result = {
+                "ok": resp.status_code == 200,
+                "http_status": resp.status_code,
+                "blocked_by_cloudflare": ("Just a moment" in body) or ("cf-mitigated" in resp.headers),
+                "body_start": body[:160].replace(record["token"], "[REDACTED]") if resp.status_code != 200 else "OK",
+            }
+        except requests.RequestException as exc:
+            result = {"ok": False, "reason": f"network error: {type(exc).__name__}"}
+    result["tested_from"] = "finplus-personal-finance"
+    result["as_of_ist"] = _now_ist_iso()
+    _SELF_TEST_CACHE.update(at=now, result=result)
+    return result
