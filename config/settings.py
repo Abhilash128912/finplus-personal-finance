@@ -8,6 +8,20 @@ import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load local .env file if present (gitignored, for laptop -> Cloud PostgreSQL sync)
+_ENV_FILE = BASE_DIR / ".env"
+if _ENV_FILE.exists():
+    for _line in _ENV_FILE.read_text(encoding="utf-8").splitlines():
+        _line = _line.strip()
+        if not _line or _line.startswith("#") or "=" not in _line:
+            continue
+        _k, _v = _line.split("=", 1)
+        _k = _k.strip()
+        _v = _v.strip().strip('"').strip("'")
+        if _k and _k not in os.environ:
+            os.environ[_k] = _v
+
 # Database connection: PostgreSQL if DATABASE_URL is set (Render / Cloud), else local SQLite
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_PATH = BASE_DIR / "personal_finance.db"
