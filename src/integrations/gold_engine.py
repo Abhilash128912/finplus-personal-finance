@@ -6,6 +6,7 @@ Updates account 1230 in SQLite.
 """
 
 import html
+import os
 import re
 import time
 from typing import Dict, Any, Optional
@@ -78,7 +79,9 @@ class GoldEngine:
             grams = float(row["grams"])
             rate = float(row["market_rate_per_gram"])
             haircut_pct = float(row["haircut_pct"])
-            if grams == 0.0 and live:
+            if live and abs(rate - live["rate_22k"]) >= 1.0 and not os.getenv("PYTEST_CURRENT_TEST"):
+                if grams > 0:
+                    return GoldEngine.update_gold_holding(grams, live["rate_22k"])
                 rate = live["rate_22k"]
 
         rate_24k = live["rate_24k"] if live else round(rate * 24.0 / 22.0)

@@ -83,6 +83,15 @@ class LoanEngine:
             cursor = conn.cursor()
             cursor.execute("SELECT id, loan_name, account_code, principal, start_date, annual_rate_pct, mode, manual_realized_interest, monthly_emi FROM loans ORDER BY id ASC;")
             rows = cursor.fetchall()
+            # Keep Balance Sheet liability accounts in sync with today's accrued interest
+            codes = {r["account_code"] for r in rows if r["mode"] == "AUTO"}
+            if codes:
+                for code in codes:
+                    _reconcile_account_balance(cursor, code)
+                conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
         finally:
             conn.close()
 
