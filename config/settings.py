@@ -27,7 +27,7 @@ DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_PATH = BASE_DIR / "personal_finance.db"
 BACKUPS_DIR = BASE_DIR / "backups"
 
-APP_NAME = "FinPlus+ Wealth & Double-Entry Accounting Engine"
+APP_NAME = "Crestora Wealth & Double-Entry Accounting Engine"
 APP_CODE = "APP_05_PERSONAL_FINANCE"
 SERVER_PORT = int(os.getenv("PORT", 8004))
 SERVER_HOST = "127.0.0.1"
