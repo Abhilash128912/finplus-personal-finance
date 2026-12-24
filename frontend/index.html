@@ -509,10 +509,6 @@
                 class="text-cyan-400">finplus_wealth_alerts_2026</code></p>
           </div>
         </div>
-        <button onclick="testNTFYAlert()"
-          class="px-3 py-1.5 rounded-lg text-xs font-bold bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 hover:bg-cyan-500/30 transition">
-          Test Push Alert 📲
-        </button>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
@@ -1876,16 +1872,6 @@ Net Recognized Asset (Account 1230): ₹${data.net_recognized_asset_value}`);
         loadChartOfAccounts();
       } catch (e) {
         alert('Failed syncing AMFI NAVs: ' + e);
-      }
-    }
-
-    async function testNTFYAlert() {
-      try {
-        const res = await fetch(`${API_BASE}/api/alerts/test`, { method: 'POST' });
-        const data = await res.json();
-        alert(`NTFY Alert dispatched to phone! Status: ${data.status}`);
-      } catch (e) {
-        alert('Error sending push alert: ' + e);
       }
     }
 
