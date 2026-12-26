@@ -48,7 +48,7 @@ def fetch_live_kerala_gold_rates(force_refresh: bool = False) -> Optional[Dict[s
             "rate_24k": float(m.group(1).replace(",", "")),
             "rate_22k": float(m.group(2).replace(",", "")),
             "rate_18k": float(m.group(3).replace(",", "")),
-            "source": "Goodreturns Kerala (Live)",
+            "source": f"Goodreturns Kerala, read {get_ist_now().strftime('%d %b %Y %I:%M %p')} IST",
         }
         _LIVE_GOLD_CACHE["ts"] = now
         _LIVE_GOLD_CACHE["rates"] = rates
@@ -85,9 +85,9 @@ class GoldEngine:
                     return GoldEngine.update_gold_holding(grams, live["rate_22k"])
                 rate = live["rate_22k"]
 
-        rate_24k = live["rate_24k"] if live else round(rate * 24.0 / 22.0)
-        rate_22k = live["rate_22k"] if live else rate
-        rate_18k = live["rate_18k"] if live else round(rate * 18.0 / 22.0)
+        rate_24k = live["rate_24k"] if live else None  # not calculated from the 22K rate
+        rate_22k = live["rate_22k"] if live else (rate or None)
+        rate_18k = live["rate_18k"] if live else None
 
         gross = round(grams * rate, 2)
         haircut = round(gross * (haircut_pct / 100.0), 2)
@@ -101,7 +101,7 @@ class GoldEngine:
             "rate_22k": rate_22k,
             "rate_18k": rate_18k,
             "live_rate_fetched": bool(live),
-            "source": live["source"] if live else "Goodreturns Kerala / India (Cached)",
+            "source": live["source"] if live else (f"Saved rate of {str(row['last_updated'])[:10]} (live rate: NO DATA)" if row and rate else "NO DATA"),
             "gross_market_value": gross,
             "haircut_pct": haircut_pct,
             "haircut_deduction": haircut,

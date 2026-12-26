@@ -563,10 +563,10 @@ def get_gold_ltv():
     loans = LoanEngine.get_loans()
     gross_gold = float(gold.get("gross_market_value", 0.0))
     total_loans = round(sum(float(l.get("total_liability", 0.0)) for l in loans if l.get("account_code") == "2230"), 2)
-    ltv_pct = round((total_loans / gross_gold) * 100.0, 2) if gross_gold > 0 else 0.0
+    ltv_pct = round((total_loans / gross_gold) * 100.0, 2) if gross_gold > 0 else None  # no gold value: unknown, not "safe"
     max_safe_loan = round(gross_gold * 0.75, 2)
     headroom = round(max_safe_loan - total_loans, 2)
-    risk = "HIGH" if ltv_pct > 75.0 else ("WATCH" if ltv_pct >= 65.0 else "SAFE")
+    risk = "NO DATA" if ltv_pct is None else "HIGH" if ltv_pct > 75.0 else ("WATCH" if ltv_pct >= 65.0 else "SAFE")
     return {
         "gross_gold_value": gross_gold,
         "total_gold_loans": total_loans,

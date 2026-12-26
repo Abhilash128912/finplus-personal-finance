@@ -135,7 +135,7 @@
         <span class="text-cyan-400 font-bold mono">A - L</span>
       </div>
       <div class="text-xl md:text-2xl font-extrabold text-white mono mt-1" id="hud-equity">Loading...</div>
-      <div class="text-[10px] text-emerald-400 font-bold mono mt-0.5" id="hud-equity-sub">Balanced & Verified</div>
+      <div class="text-[10px] text-emerald-400 font-bold mono mt-0.5" id="hud-equity-sub">--</div>
     </div>
 
     <div class="glass-card p-3 md:p-4">
@@ -154,7 +154,7 @@
         <span class="pulse-dot"></span>
       </div>
       <div class="text-base md:text-lg font-bold text-purple-300 mono mt-1" id="hud-mf-val">Loading...</div>
-      <div class="text-[10px] text-emerald-400 font-bold mono mt-0.5" id="hud-mf-ret">Live AMFI NAV</div>
+      <div class="text-[10px] text-emerald-400 font-bold mono mt-0.5" id="hud-mf-ret">--</div>
     </div>
 
     <div class="glass-card p-3 md:p-4">
@@ -171,8 +171,8 @@
         <span>Trial Balance</span>
         <span class="text-emerald-400 font-bold mono">Ind AS</span>
       </div>
-      <div class="text-sm font-bold text-emerald-400 mono mt-1" id="hud-tb-status">Σ Dr == Σ Cr</div>
-      <div class="text-[10px] text-slate-400 mono mt-0.5" id="hud-tb-amount">Balanced</div>
+      <div class="text-sm font-bold text-emerald-400 mono mt-1" id="hud-tb-status">--</div>
+      <div class="text-[10px] text-slate-400 mono mt-0.5" id="hud-tb-amount">Not checked yet</div>
     </div>
   </section>
 
@@ -202,10 +202,10 @@
         </div>
         <div class="p-1.5 rounded bg-slate-900/80">
           <div class="text-[9px] text-slate-400 uppercase">Tomorrow</div>
-          <div id="cm-tomorrow" class="text-xs font-bold text-emerald-400">₹0</div>
+          <div id="cm-tomorrow" class="text-xs font-bold text-emerald-400">--</div>
         </div>
       </div>
-      <div class="text-[10px] text-slate-400 mono mt-1.5" id="cm-liquid-sub">Liquid (Cash+Bank): ₹0</div>
+      <div class="text-[10px] text-slate-400 mono mt-1.5" id="cm-liquid-sub">Liquid (Cash+Bank): --</div>
     </div>
 
     <div class="glass-card p-3.5 border-amber-500/25">
@@ -214,8 +214,8 @@
         <span id="ltv-risk-badge" class="text-[10px] px-2 py-0.5 rounded font-bold mono bg-slate-800 text-slate-300">--</span>
       </div>
       <div class="flex justify-between text-xs mono mb-1.5">
-        <span class="text-slate-300">LTV: <strong id="ltv-pct-val" class="text-white">0%</strong> (75% Limit)</span>
-        <span class="text-slate-400" id="ltv-headroom-val">Headroom: ₹0</span>
+        <span class="text-slate-300">LTV: <strong id="ltv-pct-val" class="text-white">--</strong> (75% Limit)</span>
+        <span class="text-slate-400" id="ltv-headroom-val">Headroom: --</span>
       </div>
       <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
         <div id="ltv-progress-bar" class="h-full bg-emerald-400 transition-all" style="width: 0%"></div>
@@ -308,7 +308,7 @@
           <div class="flex items-center gap-2">
             <h2 class="text-sm font-bold text-white uppercase tracking-wider">Chart of Accounts (COA)</h2>
             <span class="text-[10px] px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 font-bold mono"
-              id="coa-total-count">21 Accounts</span>
+              id="coa-total-count">-- Accounts</span>
           </div>
           <p class="text-[11px] text-slate-400">Master double-entry ledger classification: 1000 Assets, 2000
             Liabilities, 3000 Equity, 4000 Income, 5000 Expenses</p>
@@ -505,7 +505,7 @@
           <span class="text-xl">🔔</span>
           <div>
             <h3 class="text-sm font-bold text-white uppercase tracking-wider">Automated Daily NTFY Push Alerts</h3>
-            <p class="text-[11px] text-slate-400">Dispatches real-time alerts to topic <code
+            <p class="text-[11px] text-slate-400">Planned, not switched on: no alert is sent. Topic: <code
                 class="text-cyan-400">finplus_wealth_alerts_2026</code></p>
           </div>
         </div>
@@ -515,25 +515,25 @@
         <div class="p-3 rounded-xl bg-slate-900 border border-white/10">
           <span class="font-bold text-white block mb-1">1. Daily 21:15 IST Briefing</span>
           <p class="text-[10px] text-slate-400">Dispatches portfolio MTM valuation, daily swing, and closing NAVs.</p>
-          <span class="text-[9px] text-emerald-400 font-bold mono block mt-2">ACTIVE</span>
+          <span class="text-[9px] text-slate-400 font-bold mono block mt-2">NOT RUNNING</span>
         </div>
         <div class="p-3 rounded-xl bg-slate-900 border border-white/10">
           <span class="font-bold text-white block mb-1">2. SIP Debit Reminders</span>
           <p class="text-[10px] text-slate-400">Alerts 2 days prior to bank debit dates to verify sufficient balance.
           </p>
-          <span class="text-[9px] text-cyan-400 font-bold mono block mt-2">ACTIVE</span>
+          <span class="text-[9px] text-slate-400 font-bold mono block mt-2">NOT RUNNING</span>
         </div>
         <div class="p-3 rounded-xl bg-slate-900 border border-white/10">
           <span class="font-bold text-white block mb-1">3. Market Dip Buy Trigger</span>
           <p class="text-[10px] text-slate-400">Triggers when Nifty drops > 1.5% from App #1 breadth for lumpsum top-up.
           </p>
-          <span class="text-[9px] text-amber-400 font-bold mono block mt-2">ACTIVE</span>
+          <span class="text-[9px] text-slate-400 font-bold mono block mt-2">NOT RUNNING</span>
         </div>
         <div class="p-3 rounded-xl bg-slate-900 border border-white/10">
           <span class="font-bold text-white block mb-1">4. Milestone Radar</span>
           <p class="text-[10px] text-slate-400">Dispatches push notifications when portfolio crosses target milestones.
           </p>
-          <span class="text-[9px] text-purple-400 font-bold mono block mt-2">ACTIVE</span>
+          <span class="text-[9px] text-slate-400 font-bold mono block mt-2">NOT RUNNING</span>
         </div>
       </div>
     </div>
@@ -673,7 +673,7 @@
           </p>
         </div>
         <span class="px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 text-xs font-bold mono"
-          id="tb-status-badge">STATUS: BALANCED</span>
+          id="tb-status-badge">STATUS: NOT CHECKED YET</span>
       </div>
 
       <div class="overflow-x-auto">
@@ -735,7 +735,7 @@
           </div>
           <div class="text-lg font-extrabold text-amber-300 mono mt-1"><span id="gl-live-22k">₹--</span> <span
               class="text-[11px] font-normal text-amber-200">/ gram</span></div>
-          <span class="text-[9px] text-emerald-400 font-bold" id="gl-live-source">Goodreturns Kerala Rate</span>
+          <span class="text-[9px] text-emerald-400 font-bold" id="gl-live-source">NO DATA yet</span>
         </div>
         <div class="p-3 rounded-xl bg-slate-900 border border-white/10">
           <span class="text-[10px] text-slate-400 uppercase block">18 Karat Gold</span>
@@ -755,9 +755,9 @@
         </div>
         <div>
           <label class="text-[10px] text-slate-400 block mb-1">22K Market Rate / Gram (₹)</label>
-          <input type="number" id="gl-gold-rate" oninput="calcGoldLive()" step="1" value="13256"
+          <input type="number" id="gl-gold-rate" oninput="calcGoldLive()" step="1" value="" placeholder="--"
             class="w-full bg-slate-900 border border-white/10 rounded-lg p-2 text-base font-bold text-white mono outline-none focus:border-amber-400">
-          <span class="text-[10px] text-emerald-400 mt-1 block">Goodreturns Kerala Verified</span>
+          <span class="text-[10px] text-slate-400 mt-1 block" id="gl-rate-note">NO DATA yet</span>
         </div>
         <div>
           <label class="text-[10px] text-slate-400 block mb-1">Gross Market Valuation</label>
@@ -1156,6 +1156,11 @@
           document.getElementById('hud-surplus').innerText = '₹' + Math.round(data.net_surplus).toLocaleString('en-IN');
         }
         document.getElementById('hud-tb-amount').innerText = data.trial_balance_balanced ? 'Balanced' : 'Discrepancy';
+        document.getElementById('hud-tb-status').innerText = data.trial_balance_balanced ? 'Σ Dr == Σ Cr' : 'Σ Dr ≠ Σ Cr';
+        const eqSub = document.getElementById('hud-equity-sub');
+        eqSub.innerText = data.trial_balance_balanced ? 'Books balance' : 'Books do not balance';
+        eqSub.className = `text-[10px] font-bold mono mt-0.5 ${data.trial_balance_balanced ? 'text-emerald-400' : 'text-rose-400'}`;
+        document.getElementById('hud-tb-status').className = `text-sm font-bold mono mt-1 ${data.trial_balance_balanced ? 'text-emerald-400' : 'text-rose-400'}`;
         const modeEl = document.getElementById('hud-storage-mode');
         if (modeEl) {
           if (data.is_persistent_cloud) {
@@ -1208,11 +1213,16 @@
         }
         if (lRes.ok) {
           const ltv = await lRes.json();
-          document.getElementById('ltv-pct-val').innerText = `${ltv.ltv_pct}%`;
+          document.getElementById('ltv-pct-val').innerText = ltv.ltv_pct == null ? 'NO DATA' : `${ltv.ltv_pct}%`;
           document.getElementById('ltv-headroom-val').innerText = `Headroom: ₹${Math.round(ltv.safe_headroom).toLocaleString('en-IN')}`;
           const bar = document.getElementById('ltv-progress-bar');
           const badge = document.getElementById('ltv-risk-badge');
-          bar.style.width = `${Math.min(100, ltv.ltv_pct)}%`;
+          bar.style.width = `${Math.min(100, ltv.ltv_pct || 0)}%`;
+          if (ltv.risk_level === 'NO DATA') {
+            document.getElementById('ltv-headroom-val').innerText = 'Headroom: NO DATA';
+            badge.className = 'text-[10px] px-2 py-0.5 rounded font-bold mono bg-slate-800 text-slate-300';
+            badge.innerText = 'NO DATA';
+          } else
           if (ltv.risk_level === 'HIGH') {
             bar.className = 'h-full bg-rose-500 transition-all';
             badge.className = 'text-[10px] px-2 py-0.5 rounded font-bold mono bg-rose-500/20 text-rose-300';
@@ -1739,7 +1749,7 @@
         document.getElementById('mf-tot-return').innerText = `+${data.absolute_return_pct}% Absolute`;
         document.getElementById('mf-schemes-count').innerText = `${data.schemes_count} Funds`;
         document.getElementById('hud-mf-val').innerText = '₹' + Math.round(data.current_valuation).toLocaleString('en-IN');
-        document.getElementById('hud-mf-ret').innerText = `▲ +₹${Math.round(data.total_pnl / 1000)}k (+${data.absolute_return_pct}%)`;
+        document.getElementById('hud-mf-ret').innerText = `${data.total_pnl >= 0 ? '▲ +' : '▼ -'}₹${Math.round(Math.abs(data.total_pnl) / 1000)}k (${data.absolute_return_pct >= 0 ? '+' : ''}${data.absolute_return_pct}%)`;
 
         const tbody = document.getElementById('mf-holdings-tbody');
         tbody.innerHTML = '';
@@ -1753,7 +1763,7 @@
             <td class="py-2.5 px-3"><span class="px-1.5 py-0.2 rounded bg-purple-500/10 text-purple-300 text-[10px] font-bold mono">${h.category}</span></td>
             <td class="py-2.5 px-3 text-right mono font-semibold text-slate-300">${h.units.toLocaleString()}</td>
             <td class="py-2.5 px-3 text-right mono text-slate-400">₹${h.avg_buy_nav.toFixed(2)}</td>
-            <td class="py-2.5 px-3 text-right mono font-bold text-purple-300">₹${h.latest_nav.toFixed(2)}</td>
+            <td class="py-2.5 px-3 text-right mono font-bold text-purple-300">${h.nav_date === 'NO DATA' ? 'NO DATA' : `₹${h.latest_nav.toFixed(2)}`}</td>
             <td class="py-2.5 px-3 text-right mono text-slate-300">₹${h.invested_amount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
             <td class="py-2.5 px-3 text-right mono font-bold text-white">₹${h.current_valuation.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</td>
             <td class="py-2.5 px-3 text-right mono font-bold text-emerald-400">+₹${h.net_pnl.toLocaleString('en-IN', { maximumFractionDigits: 0 })} (+${h.return_pct}%)</td>
@@ -1791,11 +1801,11 @@
         const res = await fetch(`${API_BASE}/api/gold`);
         const gold = await res.json();
         document.getElementById('gl-gold-grams').value = gold.grams;
-        document.getElementById('gl-gold-rate').value = gold.market_rate_per_gram;
+        document.getElementById('gl-gold-rate').value = gold.market_rate_per_gram || '';
         if (gold.rate_24k) document.getElementById('gl-live-24k').innerText = `₹${Math.round(gold.rate_24k).toLocaleString('en-IN')}`;
         if (gold.rate_22k) document.getElementById('gl-live-22k').innerText = `₹${Math.round(gold.rate_22k).toLocaleString('en-IN')}`;
         if (gold.rate_18k) document.getElementById('gl-live-18k').innerText = `₹${Math.round(gold.rate_18k).toLocaleString('en-IN')}`;
-        if (gold.source) document.getElementById('gl-live-source').innerText = gold.source;
+        ['gl-live-source', 'gl-rate-note'].forEach(id => { document.getElementById(id).innerText = gold.source || 'NO DATA'; });
         calcGoldLive();
 
         // Loans
@@ -2068,7 +2078,7 @@ Net Recognized Asset (Account 1230): ₹${data.net_recognized_asset_value}`);
           throw new Error(err.detail || `HTTP ${res.status}`);
         }
         const data = await res.json();
-        alert(`Fund scheme permanently saved to SQLite! Live AMFI NAV: ₹${data.live_nav}`);
+        alert(data.live_nav != null ? `Fund scheme saved. AMFI NAV: ₹${data.live_nav}` : 'Fund scheme saved. Live AMFI NAV: NO DATA (valued at the buy price until AMFI answers).');
         closeAddMFModal();
         loadMutualFunds();
         loadBalanceSheet();

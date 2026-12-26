@@ -14,6 +14,8 @@ from src.utils.time_and_logger import setup_logger, get_utc_iso, get_ist_now
 logger = setup_logger("MutualFundsTracker")
 
 AMFI_API_BASE = "https://api.mfapi.in/mf"
+NO_NAV = "NO DATA"
+
 
 class MutualFundsTracker:
     """
@@ -92,7 +94,7 @@ class MutualFundsTracker:
     def add_fund(scheme_code: str, scheme_name: str, category: str, units: float, avg_buy_nav: float, sip_day: int = 10, monthly_sip_amount: float = 0.0) -> Dict[str, Any]:
         """Adds a new mutual fund scheme and fetches its live AMFI NAV."""
         live_nav = avg_buy_nav
-        nav_date = get_ist_now().strftime("%d-%m-%Y")
+        nav_date = NO_NAV  # until AMFI answers; the buy price only keeps the holding at cost
 
         # Attempt to fetch live NAV from AMFI
         try:
@@ -117,7 +119,8 @@ class MutualFundsTracker:
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(scheme_code) DO UPDATE SET
                 units = mutual_funds.units + excluded.units,
-                latest_nav = excluded.latest_nav,
+                latest_nav = CASE WHEN excluded.nav_date = 'NO DATA' THEN mutual_funds.latest_nav ELSE excluded.latest_nav END,
+                nav_date = CASE WHEN excluded.nav_date = 'NO DATA' THEN mutual_funds.nav_date ELSE excluded.nav_date END,
                 sip_day = excluded.sip_day,
                 monthly_sip_amount = CASE WHEN excluded.monthly_sip_amount > 0 THEN excluded.monthly_sip_amount ELSE mutual_funds.monthly_sip_amount END,
                 last_updated = excluded.last_updated;
@@ -132,7 +135,7 @@ class MutualFundsTracker:
         # Update account 1210 in accounts table
         MutualFundsTracker.sync_valuation_to_balance_sheet()
 
-        return {"status": "SUCCESS", "scheme_code": scheme_code, "live_nav": live_nav}
+        return {"status": "SUCCESS", "scheme_code": scheme_code, "live_nav": None if nav_date == NO_NAV else live_nav}
 
     @staticmethod
     def sync_all_amfi_navs() -> Dict[str, Any]:
@@ -234,7 +237,7 @@ class MutualFundsTracker:
         try:
             cursor = conn.cursor()
             cursor.execute("""
-            SELECT id, scheme_code, scheme_name, units, avg_buy_nav, latest_nav, sip_day,
+            SELECT id, scheme_code, scheme_name, units, avg_buy_nav, latest_nav, nav_date, sip_day,
                    COALESCE(monthly_sip_amount, 0.0) AS monthly_sip_amount,
                    COALESCE(last_sip_month, '') AS last_sip_month
             FROM mutual_funds
@@ -251,7 +254,8 @@ class MutualFundsTracker:
         posted = []
         for f in due_funds:
             sip_amt = round(float(f["monthly_sip_amount"]), 2)
-            nav = float(f["latest_nav"] or 0.0) or float(f["avg_buy_nav"] or 0.0)
+            # No real NAV yet: wait for AMFI, never work out units from the buy price
+            nav = 0.0 if f["nav_date"] == NO_NAV else float(f["latest_nav"] or 0.0)
             if nav <= 0 or sip_amt <= 0:
                 continue
 

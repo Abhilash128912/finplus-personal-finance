@@ -2,6 +2,15 @@
 
 Follows Keep a Changelog and SemVer (see _SYSTEM_STANDARDS).
 
+## [Unreleased]
+### Changed (26-Dec-2026, no made-up numbers, Abhilash's OK of 26-Dec)
+- Screens show dashes or NO DATA until the real figure arrives: books balanced, number of accounts, gold rate, gold loan safety.
+- The gold rate shows where it came from and when it was read. 24K and 18K are no longer calculated from the 22K rate.
+- The four phone alerts read NOT RUNNING, because nothing sends them.
+- A new fund without a live AMFI price reads NO DATA, and its SIP waits for a real price.
+- A loss on mutual funds is shown as a loss, not with a plus sign.
+- New test file tests/test_no_made_up_numbers.py. Backup: branch backup/before-no-made-up-numbers-2026-12-26.
+
 ## [1.1.0] – 2026-12-01T13:35:00+05:30
 ### Added
 - INDmoney token keeper (`src/broker/token_keeper.py`): App #5 on Render is now the ONLY FinPlus+ service that logs in to INDmoney via TOTP. Turned on only when `INDMONEY_AUTH_ROLE=master`; a laptop copy never logs in.
