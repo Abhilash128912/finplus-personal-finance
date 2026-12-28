@@ -3,6 +3,9 @@
 Follows Keep a Changelog and SemVer (see _SYSTEM_STANDARDS).
 
 ## [Unreleased]
+### Fixed (28-Dec-2026, Abhilash's OK of 28-Dec)
+- Net Period Surplus box always shows this month's surplus after loan interest. The P&L tab loader no longer overwrites it with the figure before interest.
+
 ### Changed (28-Dec-2026, new look, Abhilash's OK of 28-Dec)
 - New design for the header, summary cards, tabs and Balance Sheet; cards on the other tabs match. Styles are in frontend/theme.css.
 - Design only: no change to calculations, database, API or account data. Gold Loan Safety is red only when it is HIGH.

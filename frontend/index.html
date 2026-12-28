@@ -1464,7 +1464,6 @@
         document.getElementById('pnl-tot-expense').innerText = '₹' + data.expenses.total_expenses.toLocaleString('en-IN', { minimumFractionDigits: 2 });
         document.getElementById('pnl-net-surplus').innerText = '₹' + data.net_surplus.toLocaleString('en-IN', { minimumFractionDigits: 2 });
         document.getElementById('pnl-savings-rate').innerText = `${data.savings_rate_pct}%`;
-        document.getElementById('hud-surplus').innerText = '₹' + Math.round(data.net_surplus).toLocaleString('en-IN');
 
         const iList = document.getElementById('pnl-income-list');
         iList.innerHTML = '';
