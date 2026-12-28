@@ -3,6 +3,10 @@
 Follows Keep a Changelog and SemVer (see _SYSTEM_STANDARDS).
 
 ## [Unreleased]
+### Changed (28-Dec-2026, Abhilash's OK of 28-Dec)
+- Income & Expense tab shows this month's income, expenses, loan interest and Net Period Surplus after interest, the same figure as the top box.
+- The running total is now named "Surplus to date (before loan interest)". No accounting entries changed.
+
 ### Fixed (28-Dec-2026, Abhilash's OK of 28-Dec)
 - Net Period Surplus box always shows this month's surplus after loan interest. The P&L tab loader no longer overwrites it with the figure before interest.
 

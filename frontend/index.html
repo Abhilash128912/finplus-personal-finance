@@ -14,7 +14,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="/static/theme.css?v=20261228">
+  <link rel="stylesheet" href="/static/theme.css?v=20261228b">
   <style>
     .t-account-table th,
     .t-account-table td {
@@ -393,7 +393,7 @@
           <p class="text-[11px] text-slate-400">Profit & Loss Statement for the period</p>
         </div>
         <div class="text-right">
-          <span class="text-xs text-slate-400 uppercase block">Savings Rate</span>
+          <span class="text-xs text-slate-400 uppercase block">Savings Rate to date (before loan interest)</span>
           <span class="text-sm font-extrabold text-cyan-400 mono" id="pnl-savings-rate">0.0%</span>
         </div>
       </div>
@@ -416,12 +416,19 @@
         </div>
       </div>
 
-      <div class="p-4 rounded-xl bg-slate-950 border border-cyan-500/30 flex justify-between items-center text-xs mt-4">
+      <div class="pnl-result">
         <div>
-          <span class="text-[10px] text-slate-400 uppercase">NET PERIOD SURPLUS</span>
-          <div class="text-xl md:text-2xl font-extrabold text-cyan-300 mono mt-0.5" id="pnl-net-surplus">₹0.00</div>
+          <div class="sheet-head"><h3>This month</h3><span class="note" id="pnl-month-dates">--</span></div>
+          <div class="pnl-line"><span>Income this month</span><span id="pnl-month-income">--</span></div>
+          <div class="pnl-line"><span>Expenses this month</span><span id="pnl-month-expense">--</span></div>
+          <div class="pnl-line"><span>Loan interest this month</span><span id="pnl-month-interest">--</span></div>
+          <div class="pnl-total"><span>Net Period Surplus (after loan interest)</span><strong id="pnl-month-surplus">--</strong></div>
         </div>
-        <span class="text-[11px] text-slate-400 mono">Credited to Retained Surplus (Equity)</span>
+        <div>
+          <div class="sheet-head"><h3>To date</h3><span class="note">All entries</span></div>
+          <div class="pnl-total"><span>Surplus to date (before loan interest)</span><strong id="pnl-net-surplus">--</strong></div>
+          <p class="note">Credited to Retained Surplus (Equity)</p>
+        </div>
       </div>
     </div>
   </div>
@@ -1455,7 +1462,28 @@
 
     // ==================== P&L STATEMENT LOGIC ====================
 
+    async function loadMonthSurplus() {
+      const ids = ['dates', 'income', 'expense', 'interest', 'surplus'];
+      const put = (id, text) => { document.getElementById('pnl-month-' + id).innerText = text; };
+      try {
+        const res = await fetch(`${API_BASE}/api/status`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const p = (await res.json()).period;
+        const rs = v => '₹' + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const day = d => d.split('-').reverse().join('-');
+        put('dates', `${day(p.period_start)} to ${day(p.period_end)}`);
+        put('income', rs(p.income));
+        put('expense', rs(p.expenses));
+        put('interest', rs(p.loan_interest_accrued));
+        put('surplus', rs(p.net_period_surplus));
+      } catch (e) {
+        ids.forEach(id => put(id, 'NO DATA'));
+        console.error('Failed loading this month surplus', e);
+      }
+    }
+
     async function loadPnL() {
+      loadMonthSurplus();
       try {
         const res = await fetch(`${API_BASE}/api/income-statement`);
         const data = await res.json();
@@ -1826,6 +1854,7 @@ Net Recognized Asset (Account 1230): ₹${data.net_recognized_asset_value}`);
         loadJournal();
         loadTrialBalance();
         loadChartOfAccounts();
+        loadPnL();
         loadStatusHUD();
       } catch (e) {
         alert('Error posting voucher: ' + e.message);

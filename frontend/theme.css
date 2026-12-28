@@ -85,7 +85,15 @@ button:focus-visible, a:focus-visible, .stat[role="button"]:focus-visible { outl
 .sheet-total { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; font-size: 15px; font-weight: 700; }
 .sheet-total span:first-child { font-size: 14px; font-weight: 600; color: var(--muted); }
 
+/* Income & Expense result */
+.pnl-result { display: grid; gap: 28px; margin-top: 28px; }
+.pnl-line, .pnl-total { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 11px 0; font-size: 15px; font-weight: 500; }
+.pnl-line { border-bottom: 1px solid var(--line); }
+.pnl-total { font-weight: 700; }
+.pnl-total strong { font-size: 22px; white-space: nowrap; }
+
 @media (min-width: 768px) {
+  .pnl-result { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
   .equity { grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 40px; padding: 24px 28px; }
   .equity-value { font-size: 46px; }
   .ltv { padding: 24px; }
