@@ -21,10 +21,12 @@ class DoubleEntryEngine:
         voucher_date: str,
         narration: str,
         entries: List[Dict[str, Any]], # [{'account_code': '1110', 'debit': 1000.0, 'credit': 0.0}, ...]
-        source: str = "MANUAL"
+        source: str = "MANUAL",
+        conn=None,
     ) -> Dict[str, Any]:
         """
-        Validates double-entry balance (Dr == Cr) and writes atomically to SQLite.
+        Validates double-entry balance (Dr == Cr) and writes atomically.
+        With `conn`, the voucher joins the caller's transaction and the caller commits or rolls back.
         """
         if not entries or len(entries) < 2:
             raise ValueError("A double-entry voucher must contain at least two entries (one debit and one credit).")
@@ -35,7 +37,9 @@ class DoubleEntryEngine:
         if abs(total_debit - total_credit) > 0.01:
             raise ValueError(f"Double-entry violation! Total Debit (₹{total_debit}) must equal Total Credit (₹{total_credit}).")
 
-        conn = get_connection()
+        own_conn = conn is None
+        if own_conn:
+            conn = get_connection()
         cursor = conn.cursor()
 
         try:
@@ -83,7 +87,8 @@ class DoubleEntryEngine:
                         new_bal = current_bal + cr - dr
                     cursor.execute("UPDATE accounts SET balance = ? WHERE code = ?;", (new_bal, acc_code))
 
-            conn.commit()
+            if own_conn:
+                conn.commit()
             logger.info(f"Successfully posted {voucher_no}: ₹{total_debit} balanced.")
             return {
                 "status": "SUCCESS",
@@ -93,11 +98,13 @@ class DoubleEntryEngine:
                 "narration": narration
             }
         except Exception as e:
-            conn.rollback()
+            if own_conn:
+                conn.rollback()
             logger.error(f"Failed posting voucher: {e}")
             raise e
         finally:
-            conn.close()
+            if own_conn:
+                conn.close()
 
     @staticmethod
     def get_journal(limit: int = 100) -> List[Dict[str, Any]]:
@@ -432,8 +439,10 @@ def get_period_statement(period_start: Optional[str] = None, today: Optional[str
             (period_start, today),
         )
         rows = cursor.fetchall()
-        cursor.execute("SELECT principal, start_date, annual_rate_pct, mode FROM loans;")
+        cursor.execute("SELECT id, principal, start_date, annual_rate_pct, mode FROM loans;")
         loans = cursor.fetchall()
+        cursor.execute("SELECT loan_id, paid_on, amount FROM loan_payments WHERE pay_type = 'PRINCIPAL';")
+        repaid = cursor.fetchall()
     finally:
         conn.close()
 
@@ -453,7 +462,12 @@ def get_period_statement(period_start: Optional[str] = None, today: Optional[str
             continue
         days = (p_end - max(s, p_start)).days + 1
         if days > 0:
-            interest += float(ln["principal"]) * float(ln["annual_rate_pct"]) / 100.0 * days / 365.0
+            rate = float(ln["annual_rate_pct"]) / 100.0 / 365.0
+            interest += float(ln["principal"]) * rate * days
+            for r in repaid:  # money repaid later still earned interest up to the day it was repaid
+                if r["loan_id"] == ln["id"]:
+                    paid = min(_dt.datetime.strptime(r["paid_on"], "%Y-%m-%d").date(), p_end)
+                    interest += float(r["amount"]) * rate * max(0, (paid - max(s, p_start)).days + 1)
     interest = round(interest, 2)
 
     surplus = round(income - expenses - interest, 2)

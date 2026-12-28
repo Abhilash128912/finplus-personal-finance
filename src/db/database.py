@@ -234,6 +234,16 @@ def init_database():
             );
             """)
             db.execute("""
+            CREATE TABLE IF NOT EXISTS loan_payments (
+                id SERIAL PRIMARY KEY,
+                loan_id INTEGER NOT NULL,
+                paid_on VARCHAR(50) NOT NULL,
+                pay_type VARCHAR(50) NOT NULL,
+                amount DOUBLE PRECISION NOT NULL,
+                voucher_no VARCHAR(50)
+            );
+            """)
+            db.execute("""
             CREATE TABLE IF NOT EXISTS daily_alerts (
                 id SERIAL PRIMARY KEY,
                 title VARCHAR(200) NOT NULL,
@@ -334,6 +344,16 @@ def init_database():
                 mode TEXT DEFAULT 'AUTO',
                 manual_realized_interest REAL DEFAULT 0.0,
                 monthly_emi REAL DEFAULT 0.0
+            );
+            """)
+            db.execute("""
+            CREATE TABLE IF NOT EXISTS loan_payments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                loan_id INTEGER NOT NULL,
+                paid_on TEXT NOT NULL,
+                pay_type TEXT NOT NULL,
+                amount REAL NOT NULL,
+                voucher_no TEXT
             );
             """)
             db.execute("""

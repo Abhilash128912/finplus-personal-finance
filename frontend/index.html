@@ -1695,7 +1695,8 @@
               <span class="px-2 py-0.5 rounded text-[10px] font-bold mono ${l.mode === 'AUTO' ? 'bg-cyan-500/10 text-cyan-400' : 'bg-purple-500/10 text-purple-400'}">${l.mode === 'AUTO' ? '⚡ Auto-Daily' : '✍️ Manual'}</span>
             </td>
             <td class="py-2.5 px-3 text-right">
-              <div class="mono font-bold text-rose-400">+₹${l.accrued_interest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+              <div class="mono font-bold text-rose-400">+₹${l.interest_due.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+              ${l.interest_paid > 0 ? `<div class="text-[10px] text-emerald-400 mono">Paid so far ₹${l.interest_paid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>` : ''}
               ${daysBadge}
             </td>
             <td class="py-2.5 px-3 text-right mono font-extrabold text-white">₹${l.total_liability.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>

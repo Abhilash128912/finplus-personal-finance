@@ -3,6 +3,12 @@
 Follows Keep a Changelog and SemVer (see _SYSTEM_STANDARDS).
 
 ## [Unreleased]
+### Fixed (28-Dec-2026, Abhilash's OK of 28-Dec)
+- Loan payments: paying interest now reduces the interest due. Before, it was booked as a second expense and the loan did not come down.
+- Repaying principal keeps the interest already earned on it. Before, that past interest disappeared from the loan.
+- A payment above what is due, or from an account that is not a bank or cash account, is refused. A payment saves completely or not at all.
+- New table loan_payments (empty at start); payments are included in backup and restore. No existing entry was changed: no loan payment had been recorded.
+
 ### Changed (28-Dec-2026, Abhilash's OK of 28-Dec)
 - Income & Expense tab shows this month's income, expenses, loan interest and Net Period Surplus after interest, the same figure as the top box.
 - The running total is now named "Surplus to date (before loan interest)". No accounting entries changed.

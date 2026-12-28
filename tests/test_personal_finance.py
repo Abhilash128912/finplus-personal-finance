@@ -306,7 +306,7 @@ def test_ltv_snapshots_pay_loan_and_redeem_mf(temp_db):
     assert ltv["ltv_pct"] > 50.0
     assert ltv["risk_level"] == "SAFE"
 
-    pay = client.post(f"/api/loans/{loan_id}/pay", json={"amount": 10000.0, "bank_account_code": "1110", "pay_type": "INTEREST"})
+    pay = client.post(f"/api/loans/{loan_id}/pay", json={"amount": 5000.0, "bank_account_code": "1110", "pay_type": "INTEREST"})
     assert pay.status_code == 200
     assert pay.json()["status"] == "PAID"
 

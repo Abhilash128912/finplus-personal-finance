@@ -679,8 +679,13 @@ def export_backup(download: bool = False):
         cursor.execute("SELECT asset_name, grams, purity, market_rate_per_gram, haircut_pct, last_updated FROM gold_holdings ORDER BY id ASC;")
         gold_holdings = [dict(r) for r in cursor.fetchall()]
 
-        cursor.execute("SELECT loan_name, account_code, principal, start_date, annual_rate_pct, mode, manual_realized_interest, monthly_emi FROM loans ORDER BY id ASC;")
+        cursor.execute("SELECT id, loan_name, account_code, principal, start_date, annual_rate_pct, mode, manual_realized_interest, monthly_emi FROM loans ORDER BY id ASC;")
         loans = [dict(r) for r in cursor.fetchall()]
+        cursor.execute("SELECT loan_id, paid_on, pay_type, amount, voucher_no FROM loan_payments ORDER BY id ASC;")
+        payments = [dict(r) for r in cursor.fetchall()]
+        for l in loans:
+            lid = l.pop("id")
+            l["payments"] = [{k: v for k, v in p.items() if k != "loan_id"} for p in payments if p["loan_id"] == lid]
     finally:
         conn.close()
 
@@ -728,6 +733,7 @@ def import_backup(backup: BackupImportInput):
         cursor.execute("DELETE FROM journal_vouchers;")
         cursor.execute("DELETE FROM mutual_funds;")
         cursor.execute("DELETE FROM gold_holdings;")
+        cursor.execute("DELETE FROM loan_payments;")
         cursor.execute("DELETE FROM loans;")
         cursor.execute("DELETE FROM accounts;")
 
@@ -807,6 +813,14 @@ def import_backup(backup: BackupImportInput):
                     float(l.get("monthly_emi", 0.0)),
                 ),
             )
+            if l.get("payments"):
+                cursor.execute("SELECT MAX(id) AS id FROM loans;")
+                new_id = cursor.fetchone()["id"]
+                for p in l["payments"]:
+                    cursor.execute(
+                        "INSERT INTO loan_payments (loan_id, paid_on, pay_type, amount, voucher_no) VALUES (?, ?, ?, ?, ?);",
+                        (new_id, p["paid_on"], p["pay_type"], float(p["amount"]), p.get("voucher_no")),
+                    )
 
         conn.commit()
     except HTTPException:
