@@ -14,62 +14,8 @@
   <link
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet">
+  <link rel="stylesheet" href="/static/theme.css?v=20261228">
   <style>
-    body {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      background: radial-gradient(circle at 50% 0%, #0d1527 0%, #060911 100%);
-      color: #e2e8f0;
-      min-height: 100vh;
-    }
-
-    .mono {
-      font-family: 'JetBrains Mono', monospace;
-    }
-
-    .glass-card {
-      background: rgba(15, 23, 42, 0.75);
-      backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 1rem;
-    }
-
-    .glass-card:hover {
-      border-color: rgba(6, 182, 212, 0.3);
-    }
-
-    .nav-btn.active {
-      color: #06b6d4;
-      border-bottom: 2px solid #06b6d4;
-    }
-
-    .mobile-tab.active {
-      color: #06b6d4;
-    }
-
-    .pulse-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #10b981;
-      box-shadow: 0 0 10px #10b981;
-      display: inline-block;
-      animation: pulse 2s infinite;
-    }
-
-    @keyframes pulse {
-
-      0%,
-      100% {
-        opacity: 1;
-        transform: scale(1);
-      }
-
-      50% {
-        opacity: 0.4;
-        transform: scale(0.85);
-      }
-    }
-
     .t-account-table th,
     .t-account-table td {
       padding: 0.5rem 0.75rem;
@@ -77,222 +23,121 @@
   </style>
 </head>
 
-<body class="p-3 md:p-6 pb-24 md:pb-10 max-w-7xl mx-auto space-y-4">
+<body class="p-3 md:p-6 pb-24 md:pb-10 max-w-[1408px] mx-auto space-y-5">
 
   <!-- TOP HEADER / BRAND / STATUS BAR -->
-  <header class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-white/10 pb-4">
-    <div class="flex items-center gap-3">
-      <img src="/static/finplus-logo.svg" alt="Crestora logo" width="40" height="40" style="display:inline-block;vertical-align:middle;border-radius:22%">
+  <header class="app-header">
+    <div class="brand">
+      <img src="/static/finplus-logo.svg" alt="Crestora logo" width="44" height="44" style="border-radius:22%">
       <div>
-        <div class="flex items-center gap-2">
-          <h1 class="text-lg md:text-xl font-extrabold tracking-tight text-white">Crestora Personal Wealth & Accounting
-          </h1>
-          <span
-            class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 font-bold border border-cyan-500/30 mono">APP
-            #5 • PORT 8004</span>
-        </div>
-        <p class="text-xs text-slate-400">Double-Entry Ledger • Classified Balance Sheet • AMFI Live MFs • 22K Gold
-          Sub-Ledger • 2-Way Loans</p>
+        <h1>Crestora Personal Wealth & Accounting</h1>
+        <p>Double-Entry Ledger • Classified Balance Sheet • AMFI Live MFs • 22K Gold Sub-Ledger • 2-Way Loans</p>
+        <p class="tech">APP #5 • PORT 8004 &nbsp;|&nbsp; <span id="hud-storage-mode">Storage...</span></p>
       </div>
     </div>
 
     <!-- QUICK ACTION BUTTONS -->
-    <div class="flex items-center gap-2 flex-wrap">
-      <button onclick="openCreateAccountModal()"
-        class="flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold text-xs hover:bg-emerald-500/30 active:scale-95 transition">
-        <span class="text-base leading-none">＋</span> Account
-      </button>
-      <button onclick="openVoucherModal()"
-        class="flex items-center gap-1 px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-black font-extrabold text-xs shadow-lg shadow-cyan-500/25 active:scale-95 transition">
-        <span class="text-base leading-none">＋</span> Voucher
-      </button>
-      <button onclick="openAddMFModal()"
-        class="flex items-center gap-1 px-3 py-2 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30 font-bold text-xs hover:bg-purple-500/30 active:scale-95 transition">
-        <span class="text-base leading-none">＋</span> MF Scheme
-      </button>
-      <button onclick="exportBackupJson()"
-        class="flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-800 text-slate-200 border border-white/15 font-bold text-xs hover:bg-slate-700 active:scale-95 transition"
-        title="Download full JSON backup of all accounts, JVs, MFs, gold & loans">
-        ⬇ Export
-      </button>
-      <button onclick="document.getElementById('backup-import-file').click()"
-        class="flex items-center gap-1 px-3 py-2 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold text-xs hover:bg-amber-500/30 active:scale-95 transition"
-        title="Restore accounts, JVs, MFs, gold & loans from JSON backup">
-        ⬆ Import
-      </button>
+    <div class="actions">
+      <button onclick="exportBackupJson()" class="btn btn-quiet"
+        title="Download full JSON backup of all accounts, JVs, MFs, gold & loans">Export</button>
+      <button onclick="document.getElementById('backup-import-file').click()" class="btn btn-quiet"
+        title="Restore accounts, JVs, MFs, gold & loans from JSON backup">Import</button>
       <input type="file" id="backup-import-file" accept=".json,application/json" class="hidden" onchange="importBackupJson(event)">
-      <span id="hud-storage-mode"
-        class="text-[10px] px-2.5 py-1.5 rounded-xl bg-slate-900 text-slate-400 border border-white/10 font-bold mono">Storage...</span>
+      <button onclick="openCreateAccountModal()" class="btn btn-second">+ Account</button>
+      <button onclick="openAddMFModal()" class="btn btn-second">+ MF Scheme</button>
+      <button onclick="openVoucherModal()" class="btn btn-main">+ Voucher</button>
     </div>
   </header>
 
-  <!-- ACCOUNTING SUMMARY HUD CARDS -->
-  <section class="grid grid-cols-2 md:grid-cols-5 gap-2.5">
-    <div
-      class="glass-card p-3 md:p-4 border-cyan-500/30 bg-gradient-to-br from-cyan-950/20 to-transparent col-span-2 md:col-span-1">
-      <div class="flex justify-between items-center text-[10px] text-slate-400 uppercase">
-        <span>Owner's Equity</span>
-        <span class="text-cyan-400 font-bold mono">A - L</span>
+  <!-- OWNER'S EQUITY, NET WORTH HISTORY & GOLD LTV -->
+  <section class="top-row">
+    <div class="panel equity">
+      <div>
+        <div class="flex items-center gap-3"><span class="label">Owner's Equity</span><span class="tag accent">A - L</span></div>
+        <div class="equity-value" id="hud-equity">Loading...</div>
+        <div class="label" id="hud-equity-sub">--</div>
       </div>
-      <div class="text-xl md:text-2xl font-extrabold text-white mono mt-1" id="hud-equity">Loading...</div>
-      <div class="text-[10px] text-emerald-400 font-bold mono mt-0.5" id="hud-equity-sub">--</div>
+      <div>
+        <div class="flex items-center gap-3 mb-3"><span class="label">Net Worth History</span><span class="tag" id="nw-snap-count">Loading...</span></div>
+        <div id="nw-trend-chart" class="bars"></div>
+      </div>
     </div>
 
-    <div class="glass-card p-3 md:p-4">
-      <div class="flex justify-between items-center text-[10px] text-slate-400 uppercase">
-        <span>Total Assets</span>
-        <span class="text-emerald-400 font-bold mono">Debit (Dr)</span>
-      </div>
-      <div class="text-base md:text-lg font-bold text-emerald-400 mono mt-1" id="hud-assets">Loading...</div>
-      <div class="text-[10px] text-slate-400 mt-0.5">Current + MF + Gold</div>
-    </div>
-
-    <div onclick="switchTab('mutualfunds')"
-      class="glass-card p-3 md:p-4 border-purple-500/30 cursor-pointer active:scale-98 transition">
-      <div class="flex justify-between items-center text-[10px] text-slate-400 uppercase">
-        <span class="text-purple-400 font-bold">Mutual Funds</span>
-        <span class="pulse-dot"></span>
-      </div>
-      <div class="text-base md:text-lg font-bold text-purple-300 mono mt-1" id="hud-mf-val">Loading...</div>
-      <div class="text-[10px] text-emerald-400 font-bold mono mt-0.5" id="hud-mf-ret">--</div>
-    </div>
-
-    <div class="glass-card p-3 md:p-4">
-      <div class="flex justify-between items-center text-[10px] text-slate-400 uppercase">
-        <span>Net Period Surplus</span>
-        <span class="text-cyan-300 font-bold mono">P&L Profit</span>
-      </div>
-      <div class="text-base md:text-lg font-bold text-cyan-300 mono mt-1" id="hud-surplus">Loading...</div>
-      <div class="text-[10px] text-slate-400 mt-0.5">Income - Expenses</div>
-    </div>
-
-    <div class="glass-card p-3 md:p-4 border-emerald-500/30">
-      <div class="flex justify-between items-center text-[10px] text-slate-400 uppercase">
-        <span>Trial Balance</span>
-        <span class="text-emerald-400 font-bold mono">Ind AS</span>
-      </div>
-      <div class="text-sm font-bold text-emerald-400 mono mt-1" id="hud-tb-status">--</div>
-      <div class="text-[10px] text-slate-400 mono mt-0.5" id="hud-tb-amount">Not checked yet</div>
+    <div class="panel ltv" id="ltv-card">
+      <div class="split"><span class="label">Gold Loan Safety (LTV %)</span><span class="tag" id="ltv-risk-badge">--</span></div>
+      <div class="ltv-line"><span>LTV:</span><strong id="ltv-pct-val">--</strong><span class="note">(75% Limit)</span></div>
+      <div class="meter"><div id="ltv-progress-bar" class="meter-fill" style="width: 0%"></div></div>
+      <div class="text-[15px] font-semibold" id="ltv-headroom-val">Headroom: --</div>
     </div>
   </section>
 
-  <!-- NET WORTH, CASH METER & GOLD LTV SUMMARY STRIP -->
-  <section class="grid grid-cols-1 md:grid-cols-3 gap-3">
-    <div class="glass-card p-3.5 border-cyan-500/20">
-      <div class="flex justify-between items-center mb-2">
-        <span class="text-[11px] font-bold text-white uppercase tracking-wider">📈 Net Worth History</span>
-        <span class="text-[10px] text-slate-400 mono" id="nw-snap-count">Loading...</span>
-      </div>
-      <div id="nw-trend-chart" class="h-16 flex items-end gap-1.5 px-1"></div>
+  <!-- ACCOUNTING SUMMARY HUD CARDS -->
+  <section class="stats">
+    <div class="panel stat">
+      <div class="split"><span class="label">Total Assets</span><span class="tag">DEBIT (DR)</span></div>
+      <div class="stat-value" id="hud-assets">Loading...</div>
+      <div class="note">Current + MF + Gold</div>
     </div>
+    <div class="panel stat cursor-pointer" onclick="switchTab('mutualfunds')">
+      <div class="split"><span class="label">Mutual Funds</span></div>
+      <div class="stat-value" id="hud-mf-val">Loading...</div>
+      <div class="note good" id="hud-mf-ret">--</div>
+    </div>
+    <div class="panel stat">
+      <div class="split"><span class="label">Net Period Surplus</span><span class="tag">P&L PROFIT</span></div>
+      <div class="stat-value" id="hud-surplus">Loading...</div>
+      <div class="note">Income - Expenses</div>
+    </div>
+    <div class="panel stat">
+      <div class="split"><span class="label">Trial Balance</span><span class="tag">IND AS</span></div>
+      <div class="stat-value symbols" id="hud-tb-status">--</div>
+      <div class="note" id="hud-tb-amount">Not checked yet</div>
+    </div>
+  </section>
 
-    <div class="glass-card p-3.5 border-emerald-500/25">
-      <div class="flex justify-between items-center mb-1.5">
-        <span class="text-[11px] font-bold text-white uppercase tracking-wider">💵 Daily Cash &amp; Spend Meter</span>
-        <span id="cm-days-left" class="text-[10px] text-slate-400 mono">-- days left</span>
-      </div>
-      <div class="grid grid-cols-3 gap-2 text-center mono">
-        <div class="p-1.5 rounded bg-slate-900/80">
-          <div class="text-[9px] text-slate-400 uppercase">Today Limit</div>
-          <div id="cm-today-allow" class="text-xs font-bold text-cyan-300">₹0</div>
-        </div>
-        <div class="p-1.5 rounded bg-slate-900/80">
-          <div class="text-[9px] text-slate-400 uppercase">Spent Today</div>
-          <div id="cm-today-spent" class="text-xs font-bold text-rose-400">₹0</div>
-        </div>
-        <div class="p-1.5 rounded bg-slate-900/80">
-          <div class="text-[9px] text-slate-400 uppercase">Tomorrow</div>
-          <div id="cm-tomorrow" class="text-xs font-bold text-emerald-400">--</div>
-        </div>
-      </div>
-      <div class="text-[10px] text-slate-400 mono mt-1.5" id="cm-liquid-sub">Liquid (Cash+Bank): --</div>
-    </div>
-
-    <div class="glass-card p-3.5 border-amber-500/25">
-      <div class="flex justify-between items-center mb-1.5">
-        <span class="text-[11px] font-bold text-white uppercase tracking-wider">🛡️ Gold Loan Safety (LTV %)</span>
-        <span id="ltv-risk-badge" class="text-[10px] px-2 py-0.5 rounded font-bold mono bg-slate-800 text-slate-300">--</span>
-      </div>
-      <div class="flex justify-between text-xs mono mb-1.5">
-        <span class="text-slate-300">LTV: <strong id="ltv-pct-val" class="text-white">--</strong> (75% Limit)</span>
-        <span class="text-slate-400" id="ltv-headroom-val">Headroom: --</span>
-      </div>
-      <div class="w-full h-2 rounded-full bg-slate-900 overflow-hidden">
-        <div id="ltv-progress-bar" class="h-full bg-emerald-400 transition-all" style="width: 0%"></div>
-      </div>
-    </div>
+  <!-- DAILY CASH & SPEND METER -->
+  <section class="panel cash">
+    <div><h2>Daily Cash &amp; Spend Meter</h2><div class="note" id="cm-days-left">-- days left</div></div>
+    <div><div class="note">Today Limit</div><div class="cash-value" id="cm-today-allow">₹0</div></div>
+    <div><div class="note">Spent Today</div><div class="cash-value" id="cm-today-spent">₹0</div></div>
+    <div><div class="note">Tomorrow</div><div class="cash-value" id="cm-tomorrow">--</div></div>
+    <div><div class="note">Liquid (Cash+Bank)</div><div class="cash-value" id="cm-liquid-sub">--</div></div>
   </section>
 
   <!-- DESKTOP NAVIGATION TABS -->
-  <nav class="hidden md:flex items-center gap-3 border-b border-white/10 text-xs font-semibold overflow-x-auto pb-1">
-    <button onclick="switchTab('balancesheet')" id="dtab-balancesheet"
-      class="nav-btn active pb-3 text-slate-300 hover:text-white transition flex items-center gap-1">
-      <span>🏛️</span> Balance Sheet
-    </button>
-    <button onclick="switchTab('chartofaccounts')" id="dtab-chartofaccounts"
-      class="nav-btn pb-3 text-slate-300 hover:text-white transition flex items-center gap-1">
-      <span>📋</span> Chart of Accounts
-    </button>
-    <button onclick="switchTab('mutualfunds')" id="dtab-mutualfunds"
-      class="nav-btn pb-3 text-slate-300 hover:text-white transition flex items-center gap-1">
-      <span>📈</span> Mutual Funds & Alerts
-    </button>
-    <button onclick="switchTab('pnl')" id="dtab-pnl"
-      class="nav-btn pb-3 text-slate-300 hover:text-white transition flex items-center gap-1">
-      <span>📊</span> Income & Expense (P&L)
-    </button>
-    <button onclick="switchTab('journal')" id="dtab-journal"
-      class="nav-btn pb-3 text-slate-300 hover:text-white transition flex items-center gap-1">
-      <span>📖</span> General Journal
-    </button>
-    <button onclick="switchTab('ledger')" id="dtab-ledger"
-      class="nav-btn pb-3 text-slate-300 hover:text-white transition flex items-center gap-1">
-      <span>📑</span> General Ledger
-    </button>
-    <button onclick="switchTab('trialbalance')" id="dtab-trialbalance"
-      class="nav-btn pb-3 text-slate-300 hover:text-white transition flex items-center gap-1">
-      <span>⚖️</span> Trial Balance
-    </button>
-    <button onclick="switchTab('gold_loans')" id="dtab-gold_loans"
-      class="nav-btn pb-3 text-slate-300 hover:text-white transition flex items-center gap-1">
-      <span>🪙</span> Gold & 2-Way Loans
-    </button>
+  <nav class="tabs hidden md:flex">
+    <button onclick="switchTab('balancesheet')" id="dtab-balancesheet" class="nav-btn active">Balance Sheet</button>
+    <button onclick="switchTab('chartofaccounts')" id="dtab-chartofaccounts" class="nav-btn">Chart of Accounts</button>
+    <button onclick="switchTab('mutualfunds')" id="dtab-mutualfunds" class="nav-btn">Mutual Funds & Alerts</button>
+    <button onclick="switchTab('pnl')" id="dtab-pnl" class="nav-btn">Income & Expense (P&L)</button>
+    <button onclick="switchTab('journal')" id="dtab-journal" class="nav-btn">General Journal</button>
+    <button onclick="switchTab('ledger')" id="dtab-ledger" class="nav-btn">General Ledger</button>
+    <button onclick="switchTab('trialbalance')" id="dtab-trialbalance" class="nav-btn">Trial Balance</button>
+    <button onclick="switchTab('gold_loans')" id="dtab-gold_loans" class="nav-btn">Gold & 2-Way Loans</button>
   </nav>
 
   <!-- ==================== TAB 1: CLASSIFIED BALANCE SHEET ==================== -->
-  <div id="view-balancesheet" class="tab-pane flex flex-col gap-4">
-    <div class="glass-card p-4 md:p-5">
-      <div class="flex justify-between items-center border-b border-white/10 pb-3 mb-3">
+  <div id="view-balancesheet" class="tab-pane">
+    <div class="panel sheet">
+      <div class="split flex-wrap">
         <div>
-          <h2 class="text-sm font-bold text-white uppercase tracking-wider">Classified Balance Sheet</h2>
-          <p class="text-[11px] text-slate-400">Statement of Financial Position (live data)</p>
+          <h2>Classified Balance Sheet</h2>
+          <p class="note">Statement of Financial Position (live data)</p>
         </div>
-        <span class="text-[10px] text-emerald-400 font-bold mono bg-emerald-500/10 px-2 py-1 rounded"
-          id="bs-status-badge">Assets = Liabilities + Equity</span>
+        <span class="label good" id="bs-status-badge">Assets = Liabilities + Equity</span>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-xs">
-        <div class="space-y-4">
-          <div class="flex justify-between items-center border-b border-emerald-500/30 pb-1">
-            <h3 class="text-xs font-bold text-emerald-400 uppercase tracking-wider">I. ASSETS</h3>
-            <span class="font-bold text-emerald-400 mono" id="bs-tot-assets">Loading...</span>
-          </div>
-          <div id="bs-assets-container" class="space-y-3"></div>
+      <div class="sheet-cols">
+        <div>
+          <div class="sheet-head"><h3>I. Assets</h3><span id="bs-tot-assets">Loading...</span></div>
+          <div id="bs-assets-container"></div>
         </div>
-
-        <div class="space-y-4">
-          <div class="flex justify-between items-center border-b border-rose-500/30 pb-1">
-            <h3 class="text-xs font-bold text-rose-400 uppercase tracking-wider">II. LIABILITIES</h3>
-            <span class="font-bold text-rose-400 mono" id="bs-tot-liab">Loading...</span>
-          </div>
-          <div id="bs-liab-container" class="space-y-2"></div>
-
-          <div class="pt-3 border-t border-cyan-500/30">
-            <div class="flex justify-between items-center pb-1">
-              <h3 class="text-xs font-bold text-cyan-400 uppercase tracking-wider">III. OWNER'S EQUITY (NET WORTH)</h3>
-              <span class="font-bold text-cyan-400 mono" id="bs-tot-equity">Loading...</span>
-            </div>
-            <div id="bs-equity-container" class="space-y-1.5 pl-2 border-l border-white/10 mt-2"></div>
+        <div>
+          <div class="sheet-head"><h3>II. Liabilities</h3><span id="bs-tot-liab">Loading...</span></div>
+          <div id="bs-liab-container"></div>
+          <div class="sheet-equity">
+            <div class="sheet-head"><h3>III. Owner's Equity (Net Worth)</h3><span id="bs-tot-equity">Loading...</span></div>
+            <div id="bs-equity-container"></div>
           </div>
         </div>
       </div>
@@ -1159,16 +1004,17 @@
         document.getElementById('hud-tb-status').innerText = data.trial_balance_balanced ? 'Σ Dr == Σ Cr' : 'Σ Dr ≠ Σ Cr';
         const eqSub = document.getElementById('hud-equity-sub');
         eqSub.innerText = data.trial_balance_balanced ? 'Books balance' : 'Books do not balance';
-        eqSub.className = `text-[10px] font-bold mono mt-0.5 ${data.trial_balance_balanced ? 'text-emerald-400' : 'text-rose-400'}`;
-        document.getElementById('hud-tb-status').className = `text-sm font-bold mono mt-1 ${data.trial_balance_balanced ? 'text-emerald-400' : 'text-rose-400'}`;
+        eqSub.className = `label ${data.trial_balance_balanced ? 'good' : 'bad'}`;
+        document.getElementById('hud-tb-status').className = `stat-value symbols ${data.trial_balance_balanced ? '' : 'bad'}`;
+        document.getElementById('hud-tb-amount').className = `note ${data.trial_balance_balanced ? 'good' : 'bad'}`;
         const modeEl = document.getElementById('hud-storage-mode');
         if (modeEl) {
           if (data.is_persistent_cloud) {
-            modeEl.innerText = '☁️ Cloud PostgreSQL';
-            modeEl.className = 'text-[10px] px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold mono';
+            modeEl.innerText = 'Cloud PostgreSQL';
+            modeEl.className = '';
           } else {
-            modeEl.innerText = '💾 Local SQLite';
-            modeEl.className = 'text-[10px] px-2.5 py-1.5 rounded-xl bg-amber-500/15 text-amber-300 border border-amber-500/30 font-bold mono';
+            modeEl.innerText = 'Local SQLite';
+            modeEl.className = 'warn';
           }
         }
         loadSnapshotsAndLtv();
@@ -1191,22 +1037,21 @@
           document.getElementById('cm-today-spent').innerText = `₹${cm.today_spent.toLocaleString('en-IN')}`;
           const tmEl = document.getElementById('cm-tomorrow');
           tmEl.innerText = `₹${cm.tomorrow_meter.toLocaleString('en-IN')}`;
-          tmEl.className = cm.tomorrow_meter >= cm.today_allowance ? 'text-xs font-bold text-emerald-400' : 'text-xs font-bold text-amber-300';
-          document.getElementById('cm-liquid-sub').innerText = `Liquid (Cash+Bank): ₹${cm.liquid_balance.toLocaleString('en-IN')}`;
+          tmEl.className = cm.tomorrow_meter >= cm.today_allowance ? 'cash-value' : 'cash-value warn';
+          document.getElementById('cm-liquid-sub').innerText = `₹${cm.liquid_balance.toLocaleString('en-IN')}`;
         }
         if (sRes.ok) {
           const snaps = await sRes.json();
           document.getElementById('nw-snap-count').innerText = `${snaps.length} day(s)`;
           const chart = document.getElementById('nw-trend-chart');
           if (snaps.length === 0) {
-            chart.innerHTML = '<span class="text-[11px] text-slate-400">No snapshots yet.</span>';
+            chart.innerHTML = '<span class="note">No snapshots yet.</span>';
           } else {
             const maxAbs = Math.max(...snaps.map(s => Math.abs(s.net_worth)), 1);
             chart.innerHTML = snaps.slice(-14).map(s => {
               const pct = Math.max(12, Math.round((Math.abs(s.net_worth) / maxAbs) * 100));
-              const col = s.net_worth >= 0 ? 'bg-emerald-400' : 'bg-rose-400';
-              return `<div class="flex-1 flex flex-col items-center justify-end h-full" title="${s.snapshot_date}: ₹${Math.round(s.net_worth).toLocaleString('en-IN')}">
-                <div class="w-full max-w-[18px] rounded-t ${col}" style="height:${pct}%"></div>
+              return `<div title="${s.snapshot_date}: ₹${Math.round(s.net_worth).toLocaleString('en-IN')}">
+                <div style="height:${pct}%"></div>
               </div>`;
             }).join('');
           }
@@ -1217,23 +1062,17 @@
           document.getElementById('ltv-headroom-val').innerText = `Headroom: ₹${Math.round(ltv.safe_headroom).toLocaleString('en-IN')}`;
           const bar = document.getElementById('ltv-progress-bar');
           const badge = document.getElementById('ltv-risk-badge');
+          document.getElementById('ltv-card').dataset.risk = ['HIGH', 'WATCH', 'NO DATA'].includes(ltv.risk_level) ? ltv.risk_level : 'SAFE';
           bar.style.width = `${Math.min(100, ltv.ltv_pct || 0)}%`;
           if (ltv.risk_level === 'NO DATA') {
             document.getElementById('ltv-headroom-val').innerText = 'Headroom: NO DATA';
-            badge.className = 'text-[10px] px-2 py-0.5 rounded font-bold mono bg-slate-800 text-slate-300';
             badge.innerText = 'NO DATA';
           } else
           if (ltv.risk_level === 'HIGH') {
-            bar.className = 'h-full bg-rose-500 transition-all';
-            badge.className = 'text-[10px] px-2 py-0.5 rounded font-bold mono bg-rose-500/20 text-rose-300';
             badge.innerText = 'HIGH (>75%)';
           } else if (ltv.risk_level === 'WATCH') {
-            bar.className = 'h-full bg-amber-400 transition-all';
-            badge.className = 'text-[10px] px-2 py-0.5 rounded font-bold mono bg-amber-500/20 text-amber-300';
             badge.innerText = 'WATCH (65-75%)';
           } else {
-            bar.className = 'h-full bg-emerald-400 transition-all';
-            badge.className = 'text-[10px] px-2 py-0.5 rounded font-bold mono bg-emerald-500/20 text-emerald-300';
             badge.innerText = 'SAFE (<65%)';
           }
         }
@@ -1585,11 +1424,11 @@
         aContainer.innerHTML = '';
 
         const renderSubSection = (title, items, total) => {
-          let html = `<div><div class="font-bold text-white text-[11px] mb-1">${title}</div><div class="space-y-1 pl-2 border-l border-white/10">`;
+          let html = `<div><div class="sheet-section">${title}</div>`;
           items.forEach(i => {
-            html += `<div class="flex justify-between text-slate-300"><span>${i.code} ${i.name}</span><span class="mono font-semibold">₹${i.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div>`;
+            html += `<div class="sheet-row"><span class="code">${i.code}</span><span>${i.name}</span><span>₹${i.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div>`;
           });
-          html += `<div class="flex justify-between text-slate-400 text-[10px] pt-1 border-t border-white/5 font-bold"><span>Total</span><span class="mono">₹${total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div></div></div>`;
+          html += `<div class="sheet-total"><span>Total</span><span>₹${total.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div></div>`;
           return html;
         };
 
@@ -1601,13 +1440,13 @@
         const lContainer = document.getElementById('bs-liab-container');
         lContainer.innerHTML = '';
         data.liabilities.current_liabilities.concat(data.liabilities.long_term_debt).forEach(l => {
-          lContainer.innerHTML += `<div class="flex justify-between text-slate-300"><span>${l.code} ${l.name}</span><span class="mono font-semibold text-rose-400">₹${l.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div>`;
+          lContainer.innerHTML += `<div class="sheet-row"><span class="code">${l.code}</span><span>${l.name}</span><span>₹${l.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div>`;
         });
 
         const eqContainer = document.getElementById('bs-equity-container');
         eqContainer.innerHTML = '';
         data.equity.items.forEach(eq => {
-          eqContainer.innerHTML += `<div class="flex justify-between text-slate-300"><span>${eq.code} ${eq.name}</span><span class="mono font-semibold text-cyan-300">₹${eq.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div>`;
+          eqContainer.innerHTML += `<div class="sheet-row"><span class="code">${eq.code}</span><span>${eq.name}</span><span>₹${eq.balance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span></div>`;
         });
       } catch (e) {
         console.error('Failed loading balance sheet', e);
@@ -1748,6 +1587,7 @@
         document.getElementById('mf-tot-pnl').innerText = '+₹' + data.total_pnl.toLocaleString('en-IN', { maximumFractionDigits: 0 });
         document.getElementById('mf-tot-return').innerText = `+${data.absolute_return_pct}% Absolute`;
         document.getElementById('mf-schemes-count').innerText = `${data.schemes_count} Funds`;
+        document.getElementById('hud-mf-ret').className = `note ${data.total_pnl >= 0 ? 'good' : 'bad'}`;
         document.getElementById('hud-mf-val').innerText = '₹' + Math.round(data.current_valuation).toLocaleString('en-IN');
         document.getElementById('hud-mf-ret').innerText = `${data.total_pnl >= 0 ? '▲ +' : '▼ -'}₹${Math.round(Math.abs(data.total_pnl) / 1000)}k (${data.absolute_return_pct >= 0 ? '+' : ''}${data.absolute_return_pct}%)`;
 

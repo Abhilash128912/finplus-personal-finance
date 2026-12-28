@@ -3,6 +3,11 @@
 Follows Keep a Changelog and SemVer (see _SYSTEM_STANDARDS).
 
 ## [Unreleased]
+### Changed (28-Dec-2026, new look, Abhilash's OK of 28-Dec)
+- New design for the header, summary cards, tabs and Balance Sheet; cards on the other tabs match. Styles are in frontend/theme.css.
+- Design only: no change to calculations, database, API or account data. Gold Loan Safety is red only when it is HIGH.
+- Backup: branch backup/before-new-look-2026-12-28.
+
 ### Changed (26-Dec-2026, no made-up numbers, Abhilash's OK of 26-Dec)
 - Screens show dashes or NO DATA until the real figure arrives: books balanced, number of accounts, gold rate, gold loan safety.
 - The gold rate shows where it came from and when it was read. 24K and 18K are no longer calculated from the 22K rate.
