@@ -3,6 +3,9 @@
 Follows Keep a Changelog and SemVer (see _SYSTEM_STANDARDS).
 
 ## [Unreleased]
+### Changed (30-Dec-2026)
+- New card look, shared by all the apps: black page, charcoal cards, brass buttons, green cards for gains and red for losses, with an arrow so colour is not the only sign. Looks only: no figure, rule, link or page changed. The accent colour goes from blue to brass.
+
 ### Fixed (28-Dec-2026, Abhilash's OK of 28-Dec)
 - Loan payments: paying interest now reduces the interest due. Before, it was booked as a second expense and the loan did not come down.
 - Repaying principal keeps the interest already earned on it. Before, that past interest disappeared from the loan.
