@@ -19,6 +19,8 @@ services:
         sync: false
       - key: INDMONEY_MPIN
         sync: false
+      - key: APP_PASSWORD         # login password for the website and phone app; set in Render only
+        sync: false
       - key: ADMIN_TOKEN
         sync: false
       - key: DATABASE_URL

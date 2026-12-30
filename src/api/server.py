@@ -34,6 +34,7 @@ from src.integrations.loan_engine import LoanEngine
 from src.notifications.finance_ntfy import FinanceNTFYDispatcher
 from src.utils.time_and_logger import setup_logger, get_utc_iso, get_ist_now, get_ist_time_str
 from src.api.broker_routes import router as broker_router
+from src.api.login_gate import router as login_router, login_gate, is_signed_in
 from src.broker.token_keeper import token_keeper
 
 logger = setup_logger("App05Server")
@@ -169,12 +170,14 @@ async def lifespan(app: FastAPI):
     token_keeper.stop()
     logger.info(f"Shutting down {APP_NAME}...")
 
-app = FastAPI(title=APP_NAME, lifespan=lifespan)
+# The automatic /docs pages are off: they list every route and nothing uses them.
+app = FastAPI(title=APP_NAME, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.middleware("http")(login_gate)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,  # another website may never use this browser's login
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -182,13 +185,14 @@ app.add_middleware(
 FRONTEND_DIR = BASE_DIR / "frontend"
 FRONTEND_DIR.mkdir(parents=True, exist_ok=True)
 app.include_router(broker_router)
+app.include_router(login_router)
 app.mount("/static", StaticFiles(directory=str(FRONTEND_DIR)), name="static")
 
 @app.api_route("/", methods=["GET", "HEAD"])
-def serve_dashboard():
-    index_path = FRONTEND_DIR / "index.html"
+def serve_dashboard(request: Request):
+    index_path = FRONTEND_DIR / ("index.html" if is_signed_in(request) else "login.html")
     if index_path.exists():
-        return FileResponse(index_path)
+        return FileResponse(index_path, headers={"Cache-Control": "no-store"})
     return JSONResponse({"status": "ready", "message": "App #5 frontend initializing..."})
 
 @app.api_route("/health", methods=["GET", "HEAD"])
