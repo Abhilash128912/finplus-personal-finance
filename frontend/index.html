@@ -46,6 +46,7 @@
       <button onclick="openCreateAccountModal()" class="btn btn-second">+ Account</button>
       <button onclick="openAddMFModal()" class="btn btn-second">+ MF Scheme</button>
       <button onclick="openVoucherModal()" class="btn btn-main">+ Voucher</button>
+      <button onclick="signOut()" class="btn btn-quiet">Sign out</button>
     </div>
   </header>
 
@@ -970,6 +971,19 @@
   <!-- JAVASCRIPT APP LOGIC -->
   <script>
     const API_BASE = ""; // Relative path to FastAPI backend
+
+    // Signed out (or the login ran out): reload, and the server shows the login page.
+    const plainFetch = window.fetch.bind(window);
+    window.fetch = async (...args) => {
+      const res = await plainFetch(...args);
+      if (res.status === 401) window.location.reload();
+      return res;
+    };
+
+    async function signOut() {
+      await plainFetch(`${API_BASE}/api/logout`, { method: 'POST' });
+      window.location.reload();
+    }
     let allAccountsCache = [];
     let activeCOAFilter = 'ALL';
     let isEditingAccount = false;

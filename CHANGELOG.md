@@ -3,6 +3,13 @@
 Follows Keep a Changelog and SemVer (see _SYSTEM_STANDARDS).
 
 ## [Unreleased]
+### Added (30-Dec-2026, login, asked for by Abhilash on 30-Dec; NOT live until approved)
+- The website and the phone app ask for one password. It is set as APP_PASSWORD in Render (12 characters or more) and is never in this code. Without it the app stays closed.
+- Every address that shows or changes figures, including backup and restore, now refuses anyone not signed in. New addresses are closed by default.
+- Signed in for 30 days per browser or phone. Changing the password signs everyone out. After 8 wrong passwords there is a 15 minute wait.
+- The other apps collect the INDmoney login exactly as before, with their own key (ADMIN_TOKEN). That key does not open the accounts.
+- Phone app 3.2.0 and older cannot sign in; 3.3.0 or newer is needed once this is live. No figure or calculation changed.
+
 ### Changed (30-Dec-2026)
 - New card look, shared by all the apps: black page, charcoal cards, brass buttons, green cards for gains and red for losses, with an arrow so colour is not the only sign. Looks only: no figure, rule, link or page changed. The accent colour goes from blue to brass.
 
